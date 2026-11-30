@@ -8,6 +8,17 @@ func frames(n: int) -> void:
 		await get_tree().physics_frame
 
 func _ready() -> void:
+	Game.tutorials_enabled = false  # інструкції перевіряємо окремо, щоб не ставили гру на паузу
+	# 0. інструкції: кожна відкривається, гортається, анімація малюється, гра на паузі
+	for id in Game.tutorial.PAGES:
+		Game.tutorial.open(id)
+		assert(get_tree().paused and Game.tutorial.is_open(), "інструкція не відкрилась: " + id)
+		for k in Game.tutorial.pages.size():
+			await get_tree().process_frame
+			await get_tree().process_frame
+			Game.tutorial._on_next()
+		assert(not Game.tutorial.is_open() and not get_tree().paused, "інструкція не закрилась: " + id)
+	print("інструкції: ok")
 	# 0. головне меню
 	var menu = load("res://scenes/menu.tscn").instantiate()
 	add_child(menu)

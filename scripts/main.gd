@@ -177,6 +177,7 @@ func _spawn_mice(delta: float) -> void:
 	if get_tree().get_nodes_in_group("mice").size() >= MAX_MICE or farm == null or farm.pick_for_mouse() < 0:
 		return
 	spawn_mouse(MOUSE_HOLES.pick_random())
+	Game.tutorial_once("mice")  # перша миша — пояснюємо, що робити
 
 func spawn_mouse(hole: Vector2) -> Node2D:
 	var m = MOUSE.new()

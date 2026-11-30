@@ -289,6 +289,7 @@ func _process(_delta: float) -> void:
 	if hero == null or not AREA.grow(10).has_point(hero.global_position):
 		highlight.hide()
 		return
+	Game.tutorial_once("farm")  # перший вхід на город
 	var i := target_plot(hero.global_position, hero.aim)
 	if i < 0:
 		highlight.hide()

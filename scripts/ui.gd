@@ -366,6 +366,8 @@ func _show_line() -> void:
 	dialogue_label.text = "%s: %s\n[E — далі]" % [speaker, lines[line_index]]
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Game.tutorial.is_open():
+		return
 	if house_panel.visible and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close_house_menu()

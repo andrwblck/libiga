@@ -101,6 +101,11 @@ func _ready() -> void:
 	Game.play_music()
 	Game.sfx("pickup")
 	_toast("В ЕФІРІ! Тягни коментарі: зелені — на ЛАЙК, червоні — на БАН")
+	# перед кожним ефіром — інструкція (гра на паузі, коментарі не йдуть, поки не натиснеш «Почати стрім»)
+	if Game.tutorials_enabled:
+		var first: bool = not Game.tutorials_seen.get("stream", false)
+		Game.tutorials_seen["stream"] = true
+		Game.tutorial.open("stream", 0 if first else 1, "Почати стрім")
 
 func _layout() -> void:
 	var sz := get_viewport_rect().size
@@ -324,7 +329,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and dragging != null:
 		dragging["pos"] = event.position + drag_offset
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("pause"):
+	elif event.is_action_pressed("pause") and not Game.tutorial.is_open():
 		finish()
 
 func finish() -> void:

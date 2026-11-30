@@ -56,6 +56,9 @@ var gold := 0
 var fish_count := 0
 var fish_value := 0
 var in_dialogue := false
+var tutorial  # вікно інструкцій (scripts/tutorial.gd)
+var tutorials_seen := {}
+var tutorials_enabled := true  # автотест вимикає
 var sound_on := true   # увесь звук (шина Master)
 var music_on := true   # тільки музика
 
@@ -78,6 +81,8 @@ func _ready() -> void:
 	_setup_inputs()
 	AudioServer.set_bus_mute(0, false)
 	_load_settings()
+	tutorial = preload("res://scripts/tutorial.gd").new()
+	add_child(tutorial)
 	for n in SFX:
 		_streams[n] = load("res://assets/sfx/%s.wav" % n)
 	for i in 10:
@@ -123,6 +128,15 @@ func play_music() -> void:
 	if audio_enabled and sound_on and music_on and not music.playing:
 		music.play()
 
+## Показати інструкцію, якщо її ще не бачили (true — показали)
+func tutorial_once(id: String) -> bool:
+	if not tutorials_enabled or tutorials_seen.get(id, false) or tutorial.is_open():
+		return false
+	tutorials_seen[id] = true
+	_save_settings()
+	tutorial.open(id)
+	return true
+
 func set_sound(on: bool) -> void:
 	sound_on = on
 	_apply_audio()
@@ -147,6 +161,7 @@ func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "on", sound_on)
 	cfg.set_value("audio", "music", music_on)
+	cfg.set_value("tutorial", "seen", tutorials_seen)
 	cfg.save(SETTINGS)
 
 func _load_settings() -> void:
@@ -154,6 +169,7 @@ func _load_settings() -> void:
 	if cfg.load(SETTINGS) == OK:
 		sound_on = cfg.get_value("audio", "on", true)
 		music_on = cfg.get_value("audio", "music", true)
+		tutorials_seen = cfg.get_value("tutorial", "seen", {})
 
 # ---------------------------------------------------------------- збереження
 ## Файл у user:// — у браузері це IndexedDB (як localStorage), на ПК — тека даних гри.

@@ -229,6 +229,7 @@ func _interact() -> void:
 	for w in get_tree().get_nodes_in_group("water"):
 		var water = w
 		if water.can_fish_from(global_position):
+			Game.tutorial_once("fishing")  # перший раз — інструкція (гра на паузі, закид після неї)
 			_start_fishing(water.cast_point(global_position))
 			return
 	Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")

@@ -41,7 +41,7 @@ func _ready() -> void:
 		first = _button("Грати", _on_play)
 	music_btn = _button("", _on_music)
 	sound_btn = _button("", _on_sound)
-	_button("Керування", func(): _show_help(true))
+	_button("Як грати", func(): _show_help(true))
 	if not OS.has_feature("web"):
 		_button("Вийти", func(): get_tree().quit())
 	_update_sound_text()
@@ -53,17 +53,27 @@ func _ready() -> void:
 	help_panel.custom_minimum_size = Vector2(360, 190)
 	var v := VBoxContainer.new()
 	var txt := Label.new()
-	txt.text = "КЛАВІАТУРА\n" \
-		+ "  WASD / стрілки — рух\n" \
-		+ "  Пробіл — кинути банку\n" \
-		+ "  E — говорити, рибалити, взяти пса, город\n" \
-		+ "  Q — вибрати насіння\n" \
-		+ "  Esc — пауза\n\n" \
-		+ "ТЕЛЕФОН\n" \
-		+ "  ліва половина екрана — джойстик\n" \
-		+ "  КИНУТИ / E — кнопки праворуч"
+	txt.text = "КЕРУВАННЯ\n" \
+		+ "ПК: WASD — рух · Пробіл — кинути банку\n" \
+		+ "     E — дія · Q — насіння · Esc — пауза\n" \
+		+ "Телефон: ліва половина — джойстик,\n" \
+		+ "     праворуч кнопки КИНУТИ, E, Q\n\n" \
+		+ "E робить усе поруч: говорити, рибалити,\n" \
+		+ "город, взяти пса, хата (стрім / сон).\n\n" \
+		+ "Інструкції до міні-ігор:"
 	_style(txt, 11, Color.WHITE, 3)
 	v.add_child(txt)
+	var tut := HBoxContainer.new()
+	tut.add_theme_constant_override("separation", 4)
+	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Стрім", "stream"]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size = Vector2(84, 20)
+		_style_button(b)
+		b.add_theme_font_size_override("font_size", 10)
+		b.pressed.connect(Game.tutorial.open.bind(pair[1]))
+		tut.add_child(b)
+	v.add_child(tut)
 	var back := Button.new()
 	back.text = "Назад"
 	_style_button(back)
@@ -118,7 +128,7 @@ func _show_help(on: bool) -> void:
 	if not on:
 		main_box.get_child(0).grab_focus()
 	else:
-		help_panel.get_child(0).get_child(1).grab_focus()
+		help_panel.get_child(0).get_child(1).get_child(0).grab_focus()
 
 # ---------------------------------------------------------------- піксельний стиль
 static func panel_style() -> StyleBoxFlat:
