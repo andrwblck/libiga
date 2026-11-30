@@ -35,8 +35,10 @@ func setup(diff: float, icon_frame: int) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2(get_viewport_rect().size.x - 98, 30)
 	size = Vector2(62, TRACK_H + 46)
+	# по центру екрана — щоб не перекривати кнопки керування праворуч
+	var vs := get_viewport_rect().size
+	position = Vector2((vs.x - size.x) / 2.0, (vs.y - size.y) / 2.0)
 	zone_y = TRACK_H - zone_h
 	fish_y = TRACK_H * 0.5
 	fish_target = fish_y

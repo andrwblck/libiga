@@ -67,6 +67,8 @@ func _ready() -> void:
 	print("на гачку: ", p.hooked["name"], ", складність ", p.hooked["difficulty"])
 	# граємо як людина: тримаємо зону під рибою
 	var mg = p.minigame
+	var vw: float = mg.get_viewport_rect().size.x
+	assert(absf(mg.position.x + mg.size.x / 2.0 - vw / 2.0) < 2.0, "міні-гра не по центру")
 	var steps := 0
 	while is_instance_valid(mg) and not mg.done and steps < 1200:
 		mg.zone_y = clampf(mg.fish_y + mg.FISH_H / 2.0 - mg.zone_h / 2.0, 0.0, mg.TRACK_H - mg.zone_h)
