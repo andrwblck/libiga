@@ -594,6 +594,14 @@ func _ready() -> void:
 	ui12.close_house_menu()
 	await frames(3)
 	Game.home_items = []
+	# подарунок з власною картинкою: фігурка в коробці стоїть у шафі й зберігається
+	var w_gift: Texture2D = w_wr._tex("woody_pop")
+	assert(w_gift != null and w_gift.get_size() == Vector2(36, 48), "нема картинки фігурки")
+	Game.gifts = Game.START_GIFTS.duplicate()
+	Game.save_game()
+	Game.gifts = {}
+	Game.apply_save(Game.load_save())
+	assert(int(Game.gifts.get("woody_pop", 0)) == 1 and w_wr._have("woody_pop") == 1, "подарунок не зберігся")
 	print("шафа: ok, прокрутка ", int(w_wr.scroll), " з ", int(w_wr.max_scroll()))
 	print("аудит: ok")
 
