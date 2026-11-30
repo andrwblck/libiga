@@ -94,20 +94,41 @@ func _toggle_fullscreen() -> void:
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
+# кольори кнопок: темна напівпрозора основа + світла обвідка + темний контур —
+# видно і на снігу, і на траві, і вночі
+const FILL := Color(0.08, 0.07, 0.12, 0.45)
+const FILL_ON := Color(0.98, 0.88, 0.29, 0.6)
+const RING := Color(1, 1, 1, 0.85)
+const EDGE := Color(0.06, 0.05, 0.09, 0.9)
+
+func _button(pos: Vector2, r: float, on: bool) -> void:
+	draw_circle(pos, r + 1.5, EDGE)
+	draw_circle(pos, r, FILL_ON if on else FILL)
+	draw_arc(pos, r - 0.5, 0, TAU, 40, RING, 1.5)
+
+func _label(font: Font, pos: Vector2, text: String, size: int) -> void:
+	# текст з темним контуром
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, EDGE)
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
+
 func _draw() -> void:
-	var dim := Color(1, 1, 1, 0.18)
-	var bright := Color(1, 1, 1, 0.45)
-	draw_circle(joy_center, JOY_RADIUS, dim)
-	draw_circle(joy_knob, 13, bright)
 	var held: Array = pressed.values()
-	draw_circle(ATTACK_POS, BTN_RADIUS, bright if "attack" in held else dim)
-	draw_circle(TALK_POS, BTN_RADIUS - 3, bright if "interact" in held else dim)
 	var font := get_theme_default_font()
-	draw_string(font, ATTACK_POS + Vector2(-15, 4), "КИНУТИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
-	draw_string(font, TALK_POS + Vector2(-4, 4), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-	# кнопка повноекранного режиму
-	draw_rect(Rect2(FULL_POS - Vector2(9, 7), Vector2(18, 14)), bright, false, 1.0)
-	draw_circle(SEED_POS, 13, dim)  # перемкнути насіння
-	draw_string(font, SEED_POS + Vector2(-4, 4), "Q", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-	draw_rect(Rect2(PAUSE_POS + Vector2(-5, -7), Vector2(3, 14)), bright)  # кнопка паузи
-	draw_rect(Rect2(PAUSE_POS + Vector2(2, -7), Vector2(3, 14)), bright)
+	# джойстик
+	draw_circle(joy_center, JOY_RADIUS + 1.5, EDGE)
+	draw_circle(joy_center, JOY_RADIUS, FILL)
+	draw_arc(joy_center, JOY_RADIUS - 0.5, 0, TAU, 48, RING, 1.5)
+	_button(joy_knob, 13, joy_touch != -1)
+	# кнопки дій
+	_button(ATTACK_POS, BTN_RADIUS, "attack" in held)
+	_label(font, ATTACK_POS + Vector2(-17, 4), "КИНУТИ", 9)
+	_button(TALK_POS, BTN_RADIUS - 3, "interact" in held)
+	_label(font, TALK_POS + Vector2(-4, 5), "E", 13)
+	_button(SEED_POS, 13, false)  # перемкнути насіння
+	_label(font, SEED_POS + Vector2(-4, 4), "Q", 11)
+	# повний екран і пауза
+	_button(FULL_POS, 11, false)
+	draw_rect(Rect2(FULL_POS - Vector2(6, 4), Vector2(12, 8)), RING, false, 1.5)
+	_button(PAUSE_POS, 11, false)
+	draw_rect(Rect2(PAUSE_POS + Vector2(-4, -5), Vector2(3, 10)), RING)
+	draw_rect(Rect2(PAUSE_POS + Vector2(1, -5), Vector2(3, 10)), RING)
