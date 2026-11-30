@@ -1,7 +1,7 @@
 extends Control
 ## Головне меню: Грати, Звук, Керування, Вийти (на ПК).
 
-const BG := preload("res://assets/title_bg.png")
+var BG: Texture2D = load("res://assets/title_bg.png")
 
 var main_box := VBoxContainer.new()
 var help_panel := PanelContainer.new()
