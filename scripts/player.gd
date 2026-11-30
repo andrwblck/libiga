@@ -213,6 +213,20 @@ func _interact() -> void:
 		if npc.global_position.distance_to(global_position) < 48:
 			npc.talk()
 			return
+	for pc in get_tree().get_nodes_in_group("parcels"):
+		if pc.global_position.distance_to(global_position) < 30:
+			var item := Game.pick_up_parcel()
+			if item != "":
+				Game.sfx("pickup")
+				Game.show_toast("Забрав посилку: %s. Склади в пікап (E біля машини)" % Game.SHOP_ITEMS[item]["short"])
+				_pose(FRAME_THROW, 0.3)
+			return
+	var car = get_tree().get_first_node_in_group("car")
+	if car and car.global_position.distance_to(global_position) < 85:
+		var ui_car = get_tree().get_first_node_in_group("ui")
+		if ui_car:
+			ui_car.car_menu()
+		return
 	var door = get_tree().get_first_node_in_group("door")
 	if door and door.global_position.distance_to(global_position) < 30:
 		var ui = get_tree().get_first_node_in_group("ui")

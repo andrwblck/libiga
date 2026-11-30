@@ -18,6 +18,11 @@ var fade := ColorRect.new()
 const SEEDS_TEX := preload("res://assets/seeds.png")
 const PRODUCE_TEX := preload("res://assets/produce.png")
 var house_panel := PanelContainer.new()
+var bank_label := Label.new()
+var online_panel := PanelContainer.new()
+var car_panel := PanelContainer.new()
+var load_panel := PanelContainer.new()
+const SHOP_TEX := preload("res://assets/shop_items.png")
 var pause_panel := PanelContainer.new()
 var pause_sound: Button
 var pause_music: Button
@@ -57,6 +62,13 @@ func _ready() -> void:
 	water_label.position = Vector2(4, 61)
 	_style_label(water_label, Color("8fd0ff"), 10)
 	add_child(water_label)
+	bank_label.position = Vector2(4, 75)
+	_style_label(bank_label, Color("ffb0d8"), 10)
+	add_child(bank_label)
+	for pnl in [online_panel, car_panel, load_panel]:
+		pnl.add_theme_stylebox_override("panel", Menu.panel_style())
+		pnl.hide()
+		add_child(pnl)
 	_build_shop()
 	_build_house_menu()
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
@@ -135,6 +147,11 @@ func _process(_delta: float) -> void:
 	clock_label.text = Game.clock_text()
 
 func _on_inventory_changed() -> void:
+	bank_label.text = "Банка: %s" % Game.money(Game.bank)
+	if online_panel.visible:
+		_fill_online()
+	if load_panel.visible:
+		_fill_load()
 	var id := Game.selected_seed
 	var n: int = Game.seeds.get(id, 0)
 	var at := AtlasTexture.new()
@@ -247,7 +264,8 @@ func _build_house_menu() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Menu._style(t, 14, Color("fbe14a"), 4)
 	v.add_child(t)
-	_pause_button(v, "Стрімити (+гроші)", _on_house_stream)
+	_pause_button(v, "Стрімити (на банку)", _on_house_stream)
+	_pause_button(v, "Онлайн-магазин", _on_house_online)
 	_pause_button(v, "Спати", _on_house_sleep)
 	_pause_button(v, "Назад", close_house_menu)
 	house_panel.add_child(v)
@@ -265,6 +283,200 @@ func house_menu() -> void:
 func close_house_menu() -> void:
 	house_panel.hide()
 	Game.call_deferred("end_dialogue")
+
+# ---------------------------------------------------------------- онлайн-магазин
+func _on_house_online() -> void:
+	house_panel.hide()
+	Game.sfx("click")
+	_open_panel(online_panel)
+	_fill_online()
+
+func _open_panel(pnl: PanelContainer) -> void:
+	for p in [online_panel, car_panel, load_panel, house_panel]:
+		p.hide()
+	Game.in_dialogue = true
+	pnl.show()
+
+func close_panels() -> void:
+	for p in [online_panel, car_panel, load_panel]:
+		p.hide()
+	Game.sfx("click")
+	Game.call_deferred("end_dialogue")
+
+func _center(pnl: PanelContainer) -> void:
+	var s := get_viewport().get_visible_rect().size
+	pnl.reset_size()
+	pnl.position = ((s - pnl.get_combined_minimum_size()) / 2.0).round()
+
+func _icon(idx: int) -> AtlasTexture:
+	var at := AtlasTexture.new()
+	at.atlas = SHOP_TEX
+	at.region = Rect2(idx * 24, 0, 24, 24)
+	return at
+
+func _small_btn(text: String, w: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(w, 20)
+	Menu._style_button(b)
+	b.add_theme_font_size_override("font_size", 10)
+	b.pressed.connect(cb)
+	return b
+
+func _fill_online() -> void:
+	for c in online_panel.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	var t := Label.new()
+	t.text = "Онлайн-магазин"
+	Menu._style(t, 13, Color("fbe14a"), 4)
+	v.add_child(t)
+	var info := Label.new()
+	var going := Game.orders.size() - Game.arrived_count()
+	info.text = "На банці: %s   ·   у дорозі: %d" % [Game.money(Game.bank), going]
+	_style_label(info, Color("ffb0d8"), 10)
+	v.add_child(info)
+	for id in Game.SHOP_ORDER:
+		var it: Dictionary = Game.SHOP_ITEMS[id]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 5)
+		var ic := TextureRect.new()
+		ic.texture = _icon(it["icon"])
+		row.add_child(ic)
+		var l := Label.new()
+		l.text = "%s\n~%s" % [it["name"], Game.money(it["price"])]
+		l.custom_minimum_size = Vector2(196, 0)
+		_style_label(l, Color.WHITE, 9)
+		row.add_child(l)
+		var b := _small_btn("Замовити", 80, _on_order.bind(id))
+		b.disabled = Game.bank < it["price"]
+		row.add_child(b)
+		v.add_child(row)
+	var note := Label.new()
+	note.text = "Доставка ~3 год. Посилка — біля сходів хати."
+	_style_label(note, Color("c8c0d0"), 9)
+	v.add_child(note)
+	v.add_child(_small_btn("Закрити", 90, close_panels))
+	online_panel.add_child(v)
+	_center(online_panel)
+
+func _on_order(id: String) -> void:
+	if Game.buy_online(id):
+		Game.sfx("coin")
+		Game.show_toast("Замовлено: %s. Доставка через ~3 години" % Game.SHOP_ITEMS[id]["short"])
+	_fill_online()
+
+# ---------------------------------------------------------------- пікап: меню і завантаження
+func car_menu() -> void:
+	for c in car_panel.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	var t := Label.new()
+	t.text = "Пікап"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Menu._style(t, 14, Color("fbe14a"), 4)
+	v.add_child(t)
+	_pause_button(v, "Завантажити", _on_car_load)
+	_pause_button(v, "Назад", close_panels)
+	car_panel.add_child(v)
+	_open_panel(car_panel)
+	_center(car_panel)
+	Game.sfx("click")
+	v.get_child(1).grab_focus()
+
+func _on_car_load() -> void:
+	Game.sfx("click")
+	_open_panel(load_panel)
+	_fill_load()
+
+func _fill_load() -> void:
+	for c in load_panel.get_children():
+		c.queue_free()
+	var used := Game.CAR_SLOTS - Game.car_slots.count("")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var t := Label.new()
+	t.text = "Завантаження пікапа · %d / %d" % [used, Game.CAR_SLOTS]
+	Menu._style(t, 12, Color("fbe14a"), 4)
+	v.add_child(t)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	# зліва — посилки вдома
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(130, 0)
+	var lt := Label.new()
+	lt.text = "Вдома (торкнись — у машину):"
+	lt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lt.custom_minimum_size = Vector2(130, 0)
+	_style_label(lt, Color("c8c0d0"), 9)
+	left.add_child(lt)
+	if Game.home_items.is_empty():
+		var e := Label.new()
+		e.text = "Нема речей.\nЗамов в онлайн-магазині\nі забери посилку."
+		_style_label(e, Color(1, 1, 1, 0.6), 9)
+		left.add_child(e)
+	for i in mini(Game.home_items.size(), 6):
+		var id: String = Game.home_items[i]
+		var b := _small_btn(Game.SHOP_ITEMS[id]["short"], 126, _on_load_item.bind(i))
+		b.icon = _icon(Game.SHOP_ITEMS[id]["icon"])
+		b.custom_minimum_size = Vector2(126, 26)
+		left.add_child(b)
+	if Game.home_items.size() > 6:
+		var more := Label.new()
+		more.text = "…і ще %d" % (Game.home_items.size() - 6)
+		_style_label(more, Color(1, 1, 1, 0.6), 9)
+		left.add_child(more)
+	h.add_child(left)
+	# справа — 20 слотів (торкнись заповнений — вийняти)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 2)
+	grid.add_theme_constant_override("v_separation", 2)
+	for s in Game.CAR_SLOTS:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(30, 30)
+		Menu._style_button(b)
+		var id: String = Game.car_slots[s]
+		if id != "":
+			b.icon = _icon(Game.SHOP_ITEMS[id]["icon"])
+			b.tooltip_text = Game.SHOP_ITEMS[id]["name"]
+		b.pressed.connect(_on_slot.bind(s))
+		grid.add_child(b)
+	h.add_child(grid)
+	v.add_child(h)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var all := _small_btn("Завантажити все", 130, _on_load_all)
+	all.disabled = Game.home_items.is_empty() or used >= Game.CAR_SLOTS
+	row.add_child(all)
+	row.add_child(_small_btn("Закрити", 90, close_panels))
+	v.add_child(row)
+	load_panel.add_child(v)
+	_center(load_panel)
+
+func _on_load_item(i: int) -> void:
+	if Game.load_into_car(i):
+		Game.sfx("putdown")
+	else:
+		Game.show_toast("У пікапі нема місця (20 слотів)")
+	_fill_load()
+
+func _on_load_all() -> void:
+	var n := 0
+	while not Game.home_items.is_empty() and Game.load_into_car(0):
+		n += 1
+	if n > 0:
+		Game.sfx("putdown")
+		Game.show_toast("Завантажено в пікап: %d" % n)
+	_fill_load()
+
+func _on_slot(s: int) -> void:
+	if Game.car_slots[s] != "":
+		Game.unload_slot(s)
+		Game.sfx("click")
+	_fill_load()
 
 func _on_house_stream() -> void:
 	house_panel.hide()
@@ -367,6 +579,10 @@ func _show_line() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.tutorial.is_open():
+		return
+	if (online_panel.visible or car_panel.visible or load_panel.visible) and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		close_panels()
 		return
 	if house_panel.visible and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()

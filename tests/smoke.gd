@@ -330,11 +330,11 @@ func _ready() -> void:
 	print("стрім: сцена живе, чат ", stream.chat_rect(), " лайк ", stream.like_center(), " бан ", stream.ban_center())
 	stream.spawn_timer = 99999.0
 	stream.donate_timer = 99999.0
-	var g9: int = Game.gold
+	var g9: int = Game.bank
 	Game.reputation = 50
 	var good = stream.spawn_message(true)
 	stream.judge(good, true)
-	assert(Game.gold == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав монет")
+	assert(Game.bank == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав грошей на банку")
 	var bad = stream.spawn_message(false)
 	stream.judge(bad, true)
 	assert(Game.reputation == 51 - stream.WRONG_REP and stream.combo == 0, "лайк токсика мав зняти репутацію")
@@ -356,9 +356,9 @@ func _ready() -> void:
 	rel.button_index = MOUSE_BUTTON_LEFT
 	rel.pressed = false
 	rel.position = mv.position
-	var g10: int = Game.gold
+	var g10: int = Game.bank
 	stream._input(rel)
-	assert(Game.gold == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
+	assert(Game.bank == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
 	# пропущений токсик
 	await frames(2)
 	var rep0: int = Game.reputation
@@ -378,6 +378,46 @@ func _ready() -> void:
 	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
 	stream.queue_free()
 	await frames(2)
+
+	# 10. онлайн-магазин, доставка, пікап
+	var ui10 = main.get_node("UI")
+	Game.bank = 30000
+	Game.orders = []
+	Game.home_items = []
+	assert(not Game.buy_online("mavic"), "мавік не мав купитись без грошей")
+	assert(Game.buy_online("armor") and Game.buy_online("boots") and Game.bank == 30000 - 18000 - 4500, "замовлення не пройшли")
+	ui10._on_house_online()
+	assert(ui10.online_panel.visible and Game.in_dialogue, "онлайн-магазин не відкрився")
+	ui10.close_panels()
+	await frames(3)
+	assert(Game.arrived_count() == 0, "посилки прийшли миттєво")
+	Game.hour += Game.DELIVERY_HOURS + 0.1
+	await frames(3)
+	assert(main.parcels.size() == 2, "посилки не з'явились біля хати")
+	p.global_position = main.parcels[0].global_position + Vector2(0, 10)
+	p._interact()
+	p.global_position = main.parcels[0].global_position + Vector2(0, 10)
+	p._interact()
+	await frames(3)
+	assert(Game.home_items.size() == 2 and main.parcels.is_empty(), "посилки не забрались")
+	var car = get_tree().get_first_node_in_group("car")
+	p.global_position = car.global_position + Vector2(0, 40)
+	p._interact()
+	assert(ui10.car_panel.visible, "меню пікапа не відкрилось")
+	ui10._on_car_load()
+	assert(ui10.load_panel.visible, "екран завантаження не відкрився")
+	ui10._on_load_all()
+	assert(Game.car_slots.count("") == Game.CAR_SLOTS - 2 and Game.home_items.is_empty(), "не завантажилось")
+	ui10._on_slot(0)
+	assert(Game.home_items.size() == 1, "слот не вивантажився")
+	ui10._on_load_all()
+	ui10.close_panels()
+	await frames(3)
+	var saved: Dictionary = Game.load_save()
+	Game.save_game()
+	saved = Game.load_save()
+	assert(Array(saved["car_slots"]).count("armor") == 1 and Array(saved["car_slots"]).count("boots") == 1, "пікап не зберігся")
+	print("онлайн-магазин і пікап: ok, банка ", Game.money(Game.bank))
 
 	# 5. пауза
 	var ui = main.get_node("UI")

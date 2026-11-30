@@ -40,7 +40,82 @@ var day := 1
 var hour := 7.0
 var playing := false
 var mice_caught := 0
-var reputation := 50   # репутація стрімера (0..100)  # true, коли йде гра (а не меню)
+var reputation := 50   # репутація стрімера (0..100)
+
+# ---------------------------------------------------------------- банка, онлайн-магазин, пікап
+## «Банка» — збір зі стріму (гривні). З неї платимо в онлайн-магазині. Ціни — приблизні.
+const SHOP_ITEMS := {
+	"armor": {"icon": 0, "short": "Бронік", "name": "Бронежилет (плитоноска + плити)", "price": 18000},
+	"mavic": {"icon": 1, "short": "Мавік", "name": "Дрон «Мавік»", "price": 85000},
+	"boots": {"icon": 2, "short": "Чоботи", "name": "Тактичні чоботи", "price": 4500},
+	"tyre": {"icon": 3, "short": "Шина", "name": "Шина позашляхова R16", "price": 4200},
+	"wheel": {"icon": 4, "short": "Колесо", "name": "Колесо в зборі (диск + шина)", "price": 9800},
+}
+const SHOP_ORDER := ["armor", "mavic", "boots", "tyre", "wheel"]
+const DELIVERY_HOURS := 3.0
+const CAR_SLOTS := 20
+var bank := 0              # гривні на банці
+var orders: Array = []     # [{item, arrive}] — arrive у годинах від початку гри
+var home_items: Array = [] # отримані посилки, ще не в машині
+var car_slots: Array = []  # 20 слотів пікапа ("" — порожньо)
+
+func abs_hour() -> float:
+	return day * 24.0 + hour
+
+## «18 000 грн»
+static func money(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = " " + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out + " грн"
+
+func add_bank(n: int) -> void:
+	bank += n
+	inventory_changed.emit()
+
+func buy_online(id: String) -> bool:
+	var price: int = SHOP_ITEMS[id]["price"]
+	if bank < price:
+		return false
+	bank -= price
+	orders.append({"item": id, "arrive": abs_hour() + DELIVERY_HOURS})
+	inventory_changed.emit()
+	return true
+
+func arrived_count() -> int:
+	var n := 0
+	for o in orders:
+		if abs_hour() >= o["arrive"]:
+			n += 1
+	return n
+
+## Забрати одну прибулу посилку (повертає id товару або "")
+func pick_up_parcel() -> String:
+	for i in orders.size():
+		if abs_hour() >= orders[i]["arrive"]:
+			var item: String = orders[i]["item"]
+			orders.remove_at(i)
+			home_items.append(item)
+			inventory_changed.emit()
+			return item
+	return ""
+
+func load_into_car(home_index: int) -> bool:
+	var slot := car_slots.find("")
+	if slot == -1 or home_index < 0 or home_index >= home_items.size():
+		return false
+	car_slots[slot] = home_items[home_index]
+	home_items.remove_at(home_index)
+	inventory_changed.emit()
+	return true
+
+func unload_slot(slot: int) -> void:
+	if car_slots[slot] != "":
+		home_items.append(car_slots[slot])
+		car_slots[slot] = ""
+		inventory_changed.emit()  # true, коли йде гра (а не меню)
 
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
@@ -189,6 +264,7 @@ func save_game() -> void:
 		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
 		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
 		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
+		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots,
 		"world": world.save_state(),
 	}
 	_write_save(data)
@@ -214,6 +290,7 @@ func store_stream_result() -> void:
 	data["version"] = SAVE_VERSION
 	data["gold"] = gold
 	data["reputation"] = reputation
+	data["bank"] = bank
 	data["hour"] = hour
 	_write_save(data)
 
@@ -248,6 +325,16 @@ func apply_save(data: Dictionary) -> void:
 	hour = float(data.get("hour", 7.0))
 	mice_caught = int(data.get("mice_caught", 0))
 	reputation = int(data.get("reputation", 50))
+	bank = int(data.get("bank", 0))
+	orders = []
+	for o in data.get("orders", []):
+		orders.append({"item": o["item"], "arrive": float(o["arrive"])})
+	home_items = Array(data.get("home_items", []))
+	car_slots = Array(data.get("car_slots", []))
+	car_slots.resize(CAR_SLOTS)
+	for i in CAR_SLOTS:
+		if car_slots[i] == null:
+			car_slots[i] = ""
 	pending_world = data.get("world", {})
 	in_dialogue = false
 
@@ -297,6 +384,12 @@ func _setup_inputs() -> void:
 func reset_farm() -> void:
 	mice_caught = 0
 	reputation = 50
+	bank = 0
+	orders = []
+	home_items = []
+	car_slots = []
+	car_slots.resize(CAR_SLOTS)
+	car_slots.fill("")
 	seeds = {"radish": 4, "cucumber": 3, "zucchini": 2, "tomato": 2}
 	produce = {}
 	selected_seed = "radish"

@@ -6,8 +6,8 @@ extends Control
 const MSG_H := 22.0
 const CHAT_GAP := 4.0
 const LIFETIME := 9.0           # скільки повідомлення живе в чаті
-const LIKE_COINS := 2
-const BAN_COINS := 3
+const LIKE_COINS := 150   # гривень на банку за правильний лайк
+const BAN_COINS := 200    # … за правильний бан
 const WRONG_REP := 10
 const MISSED_TOXIC_REP := 4
 
@@ -184,13 +184,13 @@ func judge(m: Dictionary, liked: bool) -> void:
 		combo += 1
 		var mult := 1 + combo / 5
 		var coins: int = (LIKE_COINS if liked else BAN_COINS) * mult
-		Game.add_gold(coins)
+		Game.add_bank(coins)
 		earned += coins
 		Game.reputation = mini(100, Game.reputation + 1)
 		viewers += rng.randi_range(1, 3)
 		Game.sfx("coin")
 		_react_good()
-		_float("+%d" % coins + (" x%d" % mult if mult > 1 else ""), at, Color("7ee05a"))
+		_float("+%d грн" % coins + (" x%d" % mult if mult > 1 else ""), at, Color("7ee05a"))
 	else:
 		combo = 0
 		Game.reputation = maxi(0, Game.reputation - WRONG_REP)
@@ -231,7 +231,7 @@ func _animate_hero(delta: float = 0.0) -> void:
 func _check_reputation() -> void:
 	if Game.reputation <= 0 and not ended:
 		ended = true
-		popup_label.text = "Стрім заблоковано!\nРепутація впала до нуля.\nЗароблено: %d" % earned
+		popup_label.text = "Стрім заблоковано!\nРепутація впала до нуля.\nЗібрано: %s" % Game.money(earned)
 		_show_popup()
 		get_tree().create_timer(2.5).timeout.connect(finish)
 
@@ -262,13 +262,13 @@ func _process(delta: float) -> void:
 	donate_timer -= delta
 	if donate_timer <= 0.0:
 		donate_timer = rng.randf_range(20.0, 35.0)
-		var d := rng.randi_range(5, 25)
-		Game.add_gold(d)
+		var d := rng.randi_range(5, 30) * 100
+		Game.add_bank(d)
 		earned += d
 		Game.sfx("quest")
 		Game.sfx("bark")
 		dog_bark = 0.8
-		_toast("ДОНАТ +%d! «на банку»" % d)
+		_toast("ДОНАТ %s на банку!" % Game.money(d))
 	# повідомлення пливуть угору; найстаріші — зверху
 	var target_y := chat_rect().end.y - MSG_H - 4
 	for i in range(messages.size() - 1, -1, -1):
@@ -301,7 +301,7 @@ func _process(delta: float) -> void:
 	position = Vector2(randf_range(-3, 3), randf_range(-3, 3)) if shake > 0.0 else Vector2.ZERO
 	dog_bark = maxf(0.0, dog_bark - delta)
 	_animate_hero(delta)
-	hud.text = "LIVE   глядачі: %d   золото: %d (+%d)\nрепутація: %d   серія: %d" % [viewers, Game.gold, earned, Game.reputation, combo]
+	hud.text = "LIVE   глядачі: %d   банка: %s (+%s)\nрепутація: %d   серія: %d" % [viewers, Game.money(Game.bank), Game.money(earned), Game.reputation, combo]
 	queue_redraw()
 
 # ---------------------------------------------------------------- перетягування (мишка і палець)

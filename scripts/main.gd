@@ -115,8 +115,31 @@ func load_state(w: Dictionary) -> void:
 	Game.fish_changed.emit(Game.fish_count, Game.fish_value)
 
 # ---------------------------------------------------------------- день і ніч
+# ---------------------------------------------------------------- доставка посилок
+const PARCEL_SPOT := Vector2(1280, 628)   # перед сходами тераси
+var parcels: Array = []
+var parcel_tex: Texture2D = load("res://assets/parcel.png")
+
+func _sync_parcels() -> void:
+	var need := Game.arrived_count()
+	if need > parcels.size():
+		Game.show_toast("Доставка прибула! Посилка біля сходів хати (E — забрати)")
+		Game.sfx("pickup")
+	while parcels.size() < need:
+		var s := Sprite2D.new()
+		s.texture = parcel_tex
+		var i := parcels.size()
+		s.position = PARCEL_SPOT + Vector2((i % 5) * 20 - 40, (i / 5) * 14)
+		s.offset = Vector2(0, -8)
+		s.add_to_group("parcels")
+		entities.add_child(s)
+		parcels.append(s)
+	while parcels.size() > need:
+		parcels.pop_back().queue_free()
+
 func _process(delta: float) -> void:
 	daylight.color = sky_color(Game.hour)
+	_sync_parcels()
 	autosave_timer -= delta
 	if autosave_timer <= 0.0:
 		autosave_timer = 10.0
@@ -263,6 +286,10 @@ func _build_house() -> void:
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(-36, 20), 30, Vector2(14, 6))
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(36, 20), 30, Vector2(14, 6))
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(118, 20), 30, Vector2(14, 6))
+	var car_mark := Marker2D.new()  # E біля пікапа — меню машини
+	car_mark.position = CAR_POS + Vector2(0, -20)
+	car_mark.add_to_group("car")
+	add_child(car_mark)
 	var door := Marker2D.new()  # тут можна поспати (E біля дверей)
 	door.position = HOUSE_BASE + Vector2(0, 12)
 	door.add_to_group("door")
