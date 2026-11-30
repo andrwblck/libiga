@@ -129,6 +129,12 @@ def sfx():
     save("squeak", cat(env(square(sweep(1800, 2600, 0.07), 0.07, 0.25), 0.002, 0.5), env(square(sweep(2400, 1600, 0.06), 0.06, 0.25), 0.002, 1)), 0.3)
     boom = mix(env(noise(0.7, 6), 0.002, 1.6), env(square(sweep(120, 30, 0.5), 0.5, 0.5), 0.002, 1.2) * 0.6)
     save("boom", boom, 0.6)
+    # мотор пікапа: рівно 1 секунда з цілою кількістю періодів — зациклюється без клацання
+    t_ = t_axis(1.0)
+    rumble = (np.where((t_ * 48) % 1.0 < 0.35, 1.0, -1.0) * 0.45 + (4 * np.abs((t_ * 96) % 1.0 - 0.5) - 1) * 0.35)
+    rumble *= 0.75 + 0.25 * np.sin(2 * np.pi * 12 * t_)          # такт поршнів
+    rumble += np.repeat(rng.uniform(-1, 1, int(RATE / 4) + 1), 4)[:len(t_)] * 0.12
+    save("engine", rumble, 0.32)
     save("click", note(hz("C6"), 0.04, duty=0.25, decay=2), 0.3)
     save("talk", note(hz("G5"), 0.035, duty=0.5, decay=2), 0.22)
     save("quest", cat(*[note(hz(n), 0.1, duty=0.5, decay=0.5) for n in ["G4", "C5", "E5", "G5", "E5"]], note(hz("C6"), 0.45, duty=0.5, decay=1.2)), 0.38)

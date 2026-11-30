@@ -32,6 +32,7 @@ var floaters: Array = []
 var state := "drive"           # drive / win / fail
 var end_t := 0.0
 var home_btn := Button.new()
+var engine := AudioStreamPlayer.new()
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -48,7 +49,17 @@ func _ready() -> void:
 	home_btn.pressed.connect(go_home)
 	home_btn.hide()
 	add_child(home_btn)
-	Game.play_music()
+	# мотор замість музики
+	Game.music.stop()
+	var snd: AudioStreamWAV = load("res://assets/sfx/engine.wav")
+	snd.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	snd.loop_begin = 0
+	snd.loop_end = int(snd.get_length() * snd.mix_rate)
+	engine.stream = snd
+	engine.volume_db = -4.0
+	add_child(engine)
+	if Game.audio_enabled and Game.sound_on:
+		engine.play()
 	if Game.tutorials_enabled:
 		Game.tutorial.open("drive", 0, "Поїхали!")
 
@@ -80,6 +91,7 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	var p := elapsed / DURATION
 	speed = lerpf(5.0, 8.5, p)
+	engine.pitch_scale = lerpf(0.9, 1.35, p) + (0.05 if lane_pos != lane_target else 0.0)  # газ при перестроюванні
 	travelled += speed * delta
 	lane_pos = move_toward(lane_pos, lane_target, delta * 7.0)
 	# міни: ніколи не в обох смугах одночасно — завжди є куди звернути
@@ -91,7 +103,10 @@ func _process(delta: float) -> void:
 	if side_timer <= 0.0:
 		side_timer = 0.28
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
-		objects.append({"kind": "tree" if rng.randf() < 0.7 else "hog", "d": SPAWN_D, "x": side * rng.randf_range(2.3, 3.4), "hit": false})
+		var r := rng.randf()
+		var kind := "pole" if r < 0.4 else ("tree" if r < 0.85 else "hog")
+		var dist := 1.45 if kind == "pole" else rng.randf_range(2.4, 3.6)
+		objects.append({"kind": kind, "d": SPAWN_D, "x": side * dist, "hit": false})
 	for o in objects:
 		o["d"] -= speed * delta * 0.55
 		if o["kind"] == "mine" and not o["hit"] and o["d"] <= 1.05 and o["d"] > 0.85:
@@ -134,6 +149,7 @@ func _explode() -> void:
 
 func _end(result: String) -> void:
 	state = result
+	engine.stop()
 	end_t = 0.0
 	Game.sfx("quest" if result == "win" else "fail")
 	home_btn.show()
@@ -197,29 +213,58 @@ func _sorted_objects() -> Array:
 	arr.sort_custom(func(a, b): return a["d"] > b["d"])
 	return arr
 
+## Сільська зимова дорога без мерехтіння: рівні кольори, ледь помітні латки асфальту,
+## узбіччя з утоптаного снігу. Швидкість видно по розмітці, віхах і об'єктах на узбіччі.
 func _draw_world() -> void:
 	var hz := horizon()
 	for i in 12:  # небо
-		draw_rect(Rect2(0, hz * i / 12.0, size.x, hz / 12.0 + 1), Color("9fb8dc").lerp(Color("dce6f2"), i / 11.0))
-	for k in int(size.x / 14) + 2:  # ліс на горизонті
-		var x := k * 14.0 - fmod(curve_x(0.0) * 0.3, 14.0)
-		var h := 10.0 + float((k * 37) % 9)
-		draw_colored_polygon(PackedVector2Array([Vector2(x, hz), Vector2(x + 7, hz - h), Vector2(x + 14, hz)]), Color("3a5a4a"))
+		draw_rect(Rect2(0, hz * i / 12.0, size.x, hz / 12.0 + 1), Color("8fa8cc").lerp(Color("e4d6cc"), i / 11.0))
+	draw_circle(Vector2(size.x * 0.78, hz * 0.45), 14, Color(1, 0.93, 0.8, 0.8))  # низьке зимове сонце
+	var pan := curve_x(0.0)
+	_hills(hz, pan * 0.15, 26.0, 0.011, Color("aab8cf"))   # дальні пагорби
+	_village(hz, pan * 0.25)
+	_hills(hz, pan * 0.35, 14.0, 0.023, Color("c9d4e4"))   # ближчі пагорби
 	var cl := car_line()
 	var y := hz
+	draw_rect(Rect2(0, hz, size.x, size.y - hz), Color("e9eef5"))  # поле під снігом (рівний колір)
 	while y < size.y:
 		var f := (y - hz + 0.5) / (cl - hz)
 		var d := 1.0 / maxf(f, 0.001)
-		var band := int(floor(d * 2.2 + travelled * 2.2)) % 2
 		var cx := size.x / 2.0 + curve_x(f)
 		var half := road_half() * f
-		var rumble := half * 0.12
-		draw_rect(Rect2(0, y, size.x, 2), Color("e6edf6") if band == 0 else Color("cfdae8"))       # сніг
-		draw_rect(Rect2(cx - half - rumble, y, (half + rumble) * 2, 2), Color("c0302c") if band == 0 else Color("f0f0f0"))  # бордюр
-		draw_rect(Rect2(cx - half, y, half * 2, 2), Color("5a5c64") if band == 0 else Color("50525a"))  # асфальт
-		if band == 0:
-			draw_rect(Rect2(cx - maxf(1.0, 3.0 * f), y, maxf(2.0, 6.0 * f), 2), Color("f4f0d8"))   # розділова
+		var shoulder := half * 0.16
+		# ледь помітні латки асфальту: великий крок і контраст у кілька відтінків — не рябить
+		var patch := int(floor(d * 0.5 + travelled * 0.5)) % 3
+		var asphalt: Color = [Color("5d5f66"), Color("595b62"), Color("60626a")][patch]
+		draw_rect(Rect2(cx - half - shoulder, y, (half + shoulder) * 2, 2), Color("b9c0cb"))  # утоптаний сніг
+		draw_rect(Rect2(cx - half, y, half * 2, 2), asphalt)
+		# розділова: штрихи довші, на горизонті згасають (без мерехтіння вдалині)
+		var dash := fmod(d * 1.1 + travelled * 1.1, 1.0) < 0.45
+		if dash and f > 0.12:
+			var a := clampf((f - 0.12) / 0.3, 0.0, 1.0)
+			draw_rect(Rect2(cx - maxf(1.0, 3.0 * f), y, maxf(2.0, 6.0 * f), 2), Color(0.95, 0.94, 0.86, a))
 		y += 2.0
+
+func _hills(hz: float, shift: float, height: float, freq: float, col: Color) -> void:
+	var pts := PackedVector2Array([Vector2(0, hz)])
+	var x := 0.0
+	while x <= size.x + 8:
+		var xx := x + shift
+		pts.append(Vector2(x, hz - height * (0.55 + 0.45 * sin(xx * freq) * sin(xx * freq * 0.37 + 1.3))))
+		x += 8.0
+	pts.append(Vector2(size.x, hz))
+	draw_colored_polygon(pts, col)
+
+func _village(hz: float, shift: float) -> void:
+	for k in 9:  # хатки з теплими вікнами на горизонті
+		var x := fposmod(k * 71.0 + 30.0 - shift, size.x + 80.0) - 40.0
+		var w := 14.0 + (k % 3) * 4.0
+		var base := hz - 4.0
+		draw_rect(Rect2(x, base - 8, w, 8), Color("8c7f86"))
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 2, base - 8), Vector2(x + w / 2.0, base - 15), Vector2(x + w + 2, base - 8)]), Color("f2f4f8"))
+		draw_rect(Rect2(x + 3, base - 6, 3, 3), Color("ffd27a"))
+		if k % 2 == 0:
+			draw_rect(Rect2(x + w - 6, base - 6, 3, 3), Color("ffd27a"))
 
 func _draw_object(o: Dictionary) -> void:
 	var p := project(o["d"], o["x"])
@@ -233,6 +278,12 @@ func _draw_object(o: Dictionary) -> void:
 		"hog":
 			tex = hog_tex
 			base = 1.9
+		"pole":  # снігова віха: білий стовпчик з чорною смужкою
+			var h := 26.0 * f
+			var w := maxf(1.0, 4.0 * f)
+			draw_rect(Rect2(p - Vector2(w / 2.0, h), Vector2(w, h)), Color("f4f4f4"))
+			draw_rect(Rect2(p - Vector2(w / 2.0, h * 0.8), Vector2(w, h * 0.15)), Color("202024"))
+			return
 		_:
 			tex = tree_tex
 			base = 0.9
