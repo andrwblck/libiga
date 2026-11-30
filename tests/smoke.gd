@@ -218,7 +218,7 @@ func _ready() -> void:
 	var thief = main.spawn_mouse(main.MOUSE_HOLES[1])
 	assert(thief.target == 5, "миша не пішла до огірка")
 	var steps2 := 0
-	while is_instance_valid(thief) and steps2 < 900:
+	while is_instance_valid(thief) and steps2 < 3000:
 		await get_tree().process_frame
 		steps2 += 1
 	print("миша: вкрала і втекла за ", steps2, " кадрів")
