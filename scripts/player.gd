@@ -266,16 +266,26 @@ func _interact() -> void:
 			return
 	if farm and farm.AREA.has_point(global_position):
 		Game.show_toast("Підійди ближче до лунки — рамка показує, яку обрано")
+	elif _dog_within(DOG_REACH * 2.0):
+		Game.show_toast("Підійди впритул до пса — тоді E посадить його на плечі")
 	else:
 		Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")
+
+const DOG_REACH := 30.0  # з якої відстані E бере пса на плечі
+
+func _dog_within(r: float) -> bool:
+	for d in get_tree().get_nodes_in_group("dog"):
+		if d.visible and d.global_position.distance_to(global_position) < r:
+			return true
+	return false
 
 ## Що зараз під рукою для E: найближче з урахуванням радіуса дії кожного.
 ## Так пес, що підбіг, не перебиває двері, машину, посилку чи розмову, якщо стоїш ближче до них.
 func _nearest_interactable() -> Array:
 	var cands := []
 	for d in get_tree().get_nodes_in_group("dog"):
-		if d.visible:
-			cands.append(["dog", d, 40.0])
+		if d.visible:  # пес зупиняється ~40 px від героя — береться лише впритул, щоб не перебивати город і риболовлю
+			cands.append(["dog", d, DOG_REACH])
 	for n in get_tree().get_nodes_in_group("npcs"):
 		cands.append(["npc", n, 48.0])
 	for pc in get_tree().get_nodes_in_group("parcels"):
