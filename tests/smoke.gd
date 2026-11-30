@@ -444,17 +444,12 @@ func _ready() -> void:
 	tap.pressed = true
 	tap.position = Vector2(vs.x * 0.2, vs.y * 0.6)
 	tap.global_position = tap.position
-	print("дорога: vs=", vs, " drive.size=", drive.size, " paused=", get_tree().paused, " state=", drive.state)
-	get_viewport().push_input(tap)
-	print("дорога: після push_input lane_target=", drive.lane_target)
-	Input.parse_input_event(tap)
-	await frames(2)
-	print("дорога: після parse_input_event lane_target=", drive.lane_target)
+	get_viewport().push_input(tap, true)  # координати вже в системі сцени
 	assert(drive.lane_target == -1.0, "дотик зліва не перемикає смугу")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = Vector2(vs.x * 0.8, vs.y * 0.6)
-	get_viewport().push_input(touch)
+	get_viewport().push_input(touch, true)
 	assert(drive.lane_target == 1.0, "дотик справа (екран) не перемикає смугу")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_A
