@@ -26,10 +26,16 @@ var bg := Sprite2D.new()
 var torso := Sprite2D.new()
 var head := Sprite2D.new()
 var dog := Sprite2D.new()
-# анімація стрімера (керується твінами)
+# анімація стрімера: таймери реакцій (скільки ще триває), без твінів
 var nod := 0.0
 var shake_rot := 0.0
 var hop := 0.0
+var nod_t := 0.0
+var shake_t := 0.0
+var hop_t := 0.0
+const NOD_TIME := 0.4
+const SHAKE_TIME := 0.5
+const HOP_TIME := 0.35
 var dog_bark := 0.0
 var hud := Label.new()
 var end_btn := Button.new()
@@ -49,7 +55,6 @@ var shake := 0.0
 var ended := false
 var floaters: Array = []        # спливаючі «+3» / «-10»
 var rng := RandomNumberGenerator.new()
-var debug := OS.has_environment("STREAM_DEBUG")  # діагностика в автотесті
 
 func _ready() -> void:
 	rng.randomize()
@@ -193,22 +198,20 @@ func judge(m: Dictionary, liked: bool) -> void:
 
 ## Стрімер — персонаж: киває на правильне, мотає головою на помилку, на серії підстрибує
 func _react_good() -> void:
-	var tw := create_tween()
-	tw.tween_property(self, "nod", 3.0, 0.08)
-	tw.tween_property(self, "nod", 0.0, 0.1)
-	tw.tween_property(self, "nod", 2.0, 0.08)
-	tw.tween_property(self, "nod", 0.0, 0.1)
+	nod_t = NOD_TIME
 	if combo > 0 and combo % 5 == 0:
-		var hp := create_tween()
-		hp.tween_property(self, "hop", 7.0, 0.15).set_ease(Tween.EASE_OUT)
-		hp.tween_property(self, "hop", 0.0, 0.2).set_ease(Tween.EASE_IN)
+		hop_t = HOP_TIME
 
 func _react_bad() -> void:
-	var tw := create_tween()
-	for a in [0.14, -0.14, 0.1, -0.1, 0.0]:
-		tw.tween_property(self, "shake_rot", a, 0.07)
+	shake_t = SHAKE_TIME
 
-func _animate_hero() -> void:
+func _animate_hero(delta: float = 0.0) -> void:
+	nod_t = maxf(0.0, nod_t - delta)
+	shake_t = maxf(0.0, shake_t - delta)
+	hop_t = maxf(0.0, hop_t - delta)
+	nod = absf(sin((NOD_TIME - nod_t) / NOD_TIME * TAU)) * 3.0 if nod_t > 0.0 else 0.0   # два кивки
+	shake_rot = sin((SHAKE_TIME - shake_t) * 38.0) * 0.14 * (shake_t / SHAKE_TIME)        # мотає головою, затухає
+	hop = sin((HOP_TIME - hop_t) / HOP_TIME * PI) * 7.0 if hop_t > 0.0 else 0.0           # підстрибує
 	var breath := sin(elapsed * 2.2)
 	torso.position = Vector2(TORSO_RECT.position.x + TORSO_RECT.size.x / 2.0, TORSO_RECT.end.y - hop * 0.5)
 	torso.scale.y = 1.0 + breath * 0.015
@@ -241,12 +244,7 @@ func _show_popup() -> void:
 	popup.show()
 
 # ---------------------------------------------------------------- цикл
-func _dbg(t: String) -> void:
-	if debug:
-		print("[stream] ", t)
-
 func _process(delta: float) -> void:
-	_dbg("process start")
 	if ended:
 		queue_redraw()
 		return
@@ -297,9 +295,7 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - delta)
 	position = Vector2(randf_range(-3, 3), randf_range(-3, 3)) if shake > 0.0 else Vector2.ZERO
 	dog_bark = maxf(0.0, dog_bark - delta)
-	_dbg("animate")
-	_animate_hero()
-	_dbg("animate done")
+	_animate_hero(delta)
 	hud.text = "LIVE   глядачі: %d   золото: %d (+%d)\nрепутація: %d   серія: %d" % [viewers, Game.gold, earned, Game.reputation, combo]
 	queue_redraw()
 
@@ -339,7 +335,6 @@ func finish() -> void:
 
 # ---------------------------------------------------------------- малювання
 func _draw() -> void:
-	_dbg("draw start")
 	var font := get_theme_default_font()
 	# рамка «вебкамери»
 	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 0.3, 0.6, 0.5), false, 2.0)
@@ -353,11 +348,9 @@ func _draw() -> void:
 	draw_rect(cr, Color(0.05, 0.04, 0.08, 0.72))
 	draw_rect(cr, Color(1, 1, 1, 0.25), false, 1.0)
 	draw_string(font, cr.position + Vector2(6, 12), "ЧАТ", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.6))
-	_dbg("draw chat")
 	for m in messages:
 		if m != dragging:
 			_draw_msg(m)
-	_dbg("draw floaters %d" % floaters.size())
 	if dragging != null:
 		_draw_msg(dragging, true)
 	for f in floaters:

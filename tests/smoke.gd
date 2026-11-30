@@ -373,7 +373,6 @@ func _ready() -> void:
 	# стрімер — персонаж: реагує головою
 	print("стрім: перевірив сейв")
 	stream._react_bad()
-	print("стрім: реакція запущена")
 	await frames(4)
 	assert(absf(stream.shake_rot) > 0.01, "стрімер не реагує на помилку")
 	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
