@@ -29,7 +29,7 @@ jobs:
       - name: Перевірка запуску (smoke-тест)
         run: |
           timeout 120 godot --headless --quit-after 600 2>&1 | tee run.log || true
-          timeout 120 godot --headless res://tests/smoke.tscn 2>&1 | tee -a run.log || true
+          DRIVE_DEBUG=1 timeout 120 godot --headless res://tests/smoke.tscn 2>&1 | tee -a run.log || true
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:|Assertion failed" run.log; then echo "Гра впала з помилкою"; exit 1; fi
           grep -q "SMOKE OK" run.log || { echo "Автотест не дійшов до кінця"; exit 1; }
       - name: Експорт Web

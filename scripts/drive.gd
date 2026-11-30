@@ -150,6 +150,8 @@ func go_home() -> void:
 ## Ловимо в _input — раніше за інтерфейс, щоб дотики й клавіші точно доходили.
 ## Клавіші: A/D або стрілки. Палець / мишка: ліва чи права половина екрана (можна тримати і вести).
 func _input(event: InputEvent) -> void:
+	if OS.has_environment("DRIVE_DEBUG"):
+		print("[drive] ", event.as_text(), " state=", state, " tut=", Game.tutorial.is_open())
 	if state != "drive" or Game.tutorial.is_open():
 		return
 	if event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
