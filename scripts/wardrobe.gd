@@ -26,7 +26,7 @@ var selected := -1
 var back_btn := Button.new()
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fit()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	back_btn.text = "Назад"
 	Menu._style_button(back_btn)
@@ -34,7 +34,7 @@ func _ready() -> void:
 	back_btn.custom_minimum_size = Vector2(64, 22)
 	back_btn.pressed.connect(close)
 	add_child(back_btn)
-	resized.connect(_place_back)
+	get_viewport().size_changed.connect(_fit)
 	hide()
 
 func open() -> void:
@@ -42,7 +42,7 @@ func open() -> void:
 	vel = 0.0
 	selected = -1
 	show()
-	_place_back()
+	_fit()
 	back_btn.grab_focus()
 	Game.sfx("click")
 
@@ -53,7 +53,10 @@ func close() -> void:
 	Game.sfx("click")
 	closed.emit()
 
-func _place_back() -> void:
+## На весь видимий екран (на широких телефонах він ширший за 480)
+func _fit() -> void:
+	position = Vector2.ZERO
+	size = get_viewport().get_visible_rect().size
 	back_btn.position = Vector2(size.x - 70, 4)
 
 # ---------------------------------------------------------------- розкладка

@@ -579,7 +579,7 @@ func _ready() -> void:
 	var w_up := w_press.duplicate()
 	w_up.pressed = false
 	w_wr._gui_input(w_up)
-	assert(w_wr.selected == w_tyre_i and w_wr._info("tyre").begins_with("Вдома: 2"), "торкання не вибрало шину")
+	assert(w_wr.selected == w_tyre_i and w_wr._info("tyre").begins_with("Вдома: 2"), "торкання не вибрало шину: size %s, клітинка %s, вибрано %d, %s" % [w_wr.size, w_wr._cell_rect(w_tyre_i), w_wr.selected, w_wr._info("tyre")])
 	w_wr._gui_input(w_press)
 	var w_mv := InputEventMouseMotion.new()
 	w_mv.relative = Vector2(0, -120)
