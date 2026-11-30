@@ -20,6 +20,7 @@ var fade := ColorRect.new()
 const SEEDS_TEX := preload("res://assets/seeds.png")
 const PRODUCE_TEX := preload("res://assets/produce.png")
 var house_panel := PanelContainer.new()
+var wardrobe: Control = preload("res://scripts/wardrobe.gd").new()  # шафа з подарунками
 var bank_label := Label.new()
 var online_panel := PanelContainer.new()
 var car_panel := PanelContainer.new()
@@ -113,6 +114,8 @@ func _ready() -> void:
 	dialogue_panel.gui_input.connect(_on_dialogue_click)  # на телефоні — торкнись вікна, щоб гортати
 	add_child(dialogue_panel)
 
+	wardrobe.closed.connect(house_menu)  # «Назад» із шафи — знову меню хати
+	add_child(wardrobe)
 	add_child(preload("res://scripts/touch_controls.gd").new())
 
 	# пауза (працює, коли гра на паузі)
@@ -282,6 +285,7 @@ func _build_house_menu() -> void:
 	v.add_child(t)
 	_pause_button(v, "Стрімити (на банку)", _on_house_stream)
 	_pause_button(v, "Онлайн-магазин", _on_house_online)
+	_pause_button(v, "Шафа з подарунками", _on_house_wardrobe)
 	_pause_button(v, "Спати", _on_house_sleep)
 	_pause_button(v, "Назад", close_house_menu)
 	house_panel.add_child(v)
@@ -290,7 +294,7 @@ func _build_house_menu() -> void:
 
 func house_menu() -> void:
 	var s := get_viewport().get_visible_rect().size
-	house_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 70)
+	house_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 84)
 	house_panel.show()
 	Game.in_dialogue = true
 	Game.sfx("click")
@@ -299,6 +303,11 @@ func house_menu() -> void:
 func close_house_menu() -> void:
 	house_panel.hide()
 	Game.call_deferred("end_dialogue")
+
+func _on_house_wardrobe() -> void:
+	house_panel.hide()
+	Game.in_dialogue = true
+	wardrobe.open()
 
 # ---------------------------------------------------------------- онлайн-магазин
 func _on_house_online() -> void:
@@ -601,7 +610,7 @@ func _toast_on_top() -> bool:
 
 ## Чи відкрите вікно, що перекриває гру (тоді сенсорні кнопки ховаються)
 func modal_open() -> bool:
-	return shop.visible or house_panel.visible or online_panel.visible or car_panel.visible \
+	return shop.visible or house_panel.visible or wardrobe.visible or online_panel.visible or car_panel.visible \
 		or load_panel.visible or pause_panel.visible or Game.tutorial.is_open()
 
 func _on_dialogue_click(ev: InputEvent) -> void:
@@ -639,6 +648,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (online_panel.visible or car_panel.visible or load_panel.visible) and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close_panels()
+		return
+	if wardrobe.visible and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		wardrobe.close()
 		return
 	if house_panel.visible and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
