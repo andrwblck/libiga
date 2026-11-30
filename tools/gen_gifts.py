@@ -1,6 +1,7 @@
 """Подарунки для шафи (assets/gifts/*.png) — піксельні колекційні речі.
 Запуск: python3 tools/gen_gifts.py   (потрібні pillow; для книг — numpy і opencv-python-headless)
 
+leb1ga_pop.png — фанко-фігурка Leb1ga на підставці зі скринею і ключем.
 dog_books.png — фігурка нашого пса на стосі книжок з клешнею краба в зубах.
 book_*.png — книги: обкладинка вирізається з фото (tools/gift_refs/*.jpg, кути задані в BOOKS),
 вирівнюється, зменшується до 38x48 і переводиться в обмежену палітру; назви — піксельним шрифтом; зліва корінець.
@@ -234,6 +235,107 @@ def dog_on_books():
     return out
 
 
+def leb1ga_figure():
+    """Фанко-фігурка стрімера на чорній підставці з табличкою: коричневий капелюх, кучері,
+    великі блакитні очі, жилетка з ременем, оливкові шорти, тату, тапки-рибки,
+    золотий ключ у руці і відкрита скриня поруч."""
+    W, H = 44, 54
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    SKIN, SKIN_D = (238, 194, 162, 255), (206, 152, 122, 255)
+    HAT, HAT_D, HAT_L = (104, 64, 34, 255), (70, 42, 22, 255), (140, 92, 52, 255)
+    HAIR, HAIR_L = (46, 32, 26, 255), (78, 56, 44, 255)
+    GOLD, GOLD_D = (222, 186, 64, 255), (160, 124, 34, 255)
+    # підставка
+    rect(im, 3, 46, 40, 47, (54, 54, 60, 255))
+    rect(im, 2, 48, 41, 53, (24, 24, 28, 255))
+    rect(im, 14, 49, 29, 52, GOLD_D)
+    rect(im, 15, 50, 28, 51, (40, 32, 20, 255))                 # табличка «Leb1ga»
+    for x in (16, 18, 19, 21, 23, 25, 26):
+        px(im, x, 50, GOLD); px(im, x, 51, GOLD) if x % 2 else None
+    # скриня зліва, відкрита
+    rect(im, 2, 37, 12, 45, (112, 70, 36, 255))
+    rect(im, 2, 31, 12, 34, (90, 56, 28, 255))                  # відкинута кришка
+    rect(im, 3, 35, 11, 36, (30, 20, 14, 255))                  # темне нутро
+    for x in (4, 7, 10):
+        rect(im, x, 31, x, 45, GOLD)
+    rect(im, 2, 41, 12, 41, GOLD_D)
+    # тапки-рибки
+    for x0 in (15, 26):
+        rect(im, x0, 43, x0 + 7, 45, (96, 180, 52, 255))
+        rect(im, x0 + 1, 42, x0 + 5, 42, (210, 206, 58, 255))
+        px(im, x0 + 7, 42, (210, 206, 58, 255)); px(im, x0 + 8, 43, (210, 206, 58, 255))  # хвіст
+        px(im, x0 + 1, 43, (20, 20, 20, 255))                    # око рибки
+    # ноги і шорти
+    rect(im, 17, 38, 20, 41, SKIN); rect(im, 27, 38, 30, 41, SKIN)
+    px(im, 18, 39, (70, 60, 70, 255)); px(im, 28, 40, (70, 60, 70, 255))      # тату
+    rect(im, 16, 31, 31, 37, (112, 122, 62, 255))
+    rect(im, 23, 34, 24, 37, (84, 92, 44, 255))
+    rect(im, 16, 37, 21, 37, (90, 98, 50, 255)); rect(im, 26, 37, 31, 37, (90, 98, 50, 255))
+    # тулуб: світла футболка, коричнева жилетка, ремінь навскіс, пояс
+    rect(im, 16, 22, 31, 30, (214, 186, 136, 255))
+    rect(im, 16, 22, 19, 30, (96, 60, 30, 255)); rect(im, 28, 22, 31, 30, (96, 60, 30, 255))
+    for i in range(8):
+        px(im, 19 + i, 22 + i, (60, 36, 20, 255))
+    rect(im, 16, 30, 31, 30, (70, 44, 24, 255)); px(im, 23, 30, GOLD); px(im, 24, 30, GOLD)
+    # золотий ключ (тримає вгору біля голови)
+    rect(im, 11, 12, 12, 34, GOLD)
+    rect(im, 11, 12, 11, 34, GOLD_D)
+    ellipse(im, 11.5, 9, 2.6, 2.6, GOLD)
+    px(im, 11, 9, (0, 0, 0, 0)); px(im, 12, 9, (0, 0, 0, 0))     # дірка в голівці
+    px(im, 10, 11, GOLD_D)
+    rect(im, 13, 33, 14, 33, GOLD); rect(im, 13, 35, 14, 35, GOLD); rect(im, 11, 35, 12, 35, GOLD)
+    # руки з тату
+    rect(im, 13, 22, 15, 30, SKIN); rect(im, 32, 22, 34, 30, SKIN)
+    rect(im, 13, 22, 15, 23, (214, 186, 136, 255)); rect(im, 32, 22, 34, 23, (214, 186, 136, 255))
+    for (x, y) in [(14, 25), (13, 27), (15, 28), (33, 25), (32, 27), (34, 28)]:
+        px(im, x, y, (70, 60, 76, 255))
+    rect(im, 10, 29, 14, 32, SKIN_D)                             # кулак з ключем
+    rect(im, 11, 29, 13, 29, SKIN)
+    rect(im, 32, 31, 34, 32, SKIN)
+    # велика голова
+    ellipse(im, 25, 14, 9.5, 8, SKIN)
+    rect(im, 18, 20, 32, 21, SKIN_D)
+    # кучері — густа шапка, що виглядає з-під капелюха
+    for y in range(7, 12):
+        for x in range(15, 36):
+            if ((x - 25) / 10.5) ** 2 + ((y - 12) / 5.5) ** 2 <= 1.0:
+                px(im, x, y, HAIR)
+    for x in range(16, 35):                                       # нерівний край чубчика
+        if x % 3 != 0:
+            px(im, x, 12, HAIR)
+    for y in range(12, 17):
+        px(im, 15, y, HAIR); px(im, 16, y, HAIR) if y < 15 else None
+        px(im, 34, y, HAIR); px(im, 35, y, HAIR) if y < 15 else None
+    for (x, y) in [(18, 9), (21, 10), (24, 9), (27, 10), (30, 9), (33, 10), (19, 11), (25, 11), (31, 11)]:
+        px(im, x, y, HAIR_L)                                      # завитки
+    # очі — великі, блакитні, з бліками
+    for ex in (19, 27):
+        rect(im, ex, 13, ex + 4, 17, (250, 250, 252, 255))
+        rect(im, ex + 1, 13, ex + 4, 17, (60, 134, 228, 255))
+        rect(im, ex + 2, 14, ex + 3, 16, (24, 40, 90, 255))
+        px(im, ex + 1, 14, (230, 240, 255, 255)); px(im, ex + 2, 14, (230, 240, 255, 255))
+        rect(im, ex, 13, ex + 4, 13, (40, 30, 30, 255))          # верхня повіка
+    px(im, 25, 18, SKIN_D)                                       # ніс
+    rect(im, 24, 20, 26, 20, (180, 100, 90, 255))                # рот
+    # капелюх
+    rect(im, 9, 6, 41, 7, HAT)
+    rect(im, 10, 5, 40, 5, HAT_L)
+    rect(im, 8, 7, 10, 7, HAT); rect(im, 40, 7, 42, 7, HAT)
+    rect(im, 16, 0, 34, 4, HAT)
+    rect(im, 17, 0, 33, 0, HAT_L)
+    rect(im, 24, 0, 26, 1, HAT_D)                                # заглибина на тулії
+    rect(im, 16, 4, 34, 4, HAT_D)                                # стрічка
+    # контур
+    mask = [[im.getpixel((x, y))[3] > 0 for x in range(W)] for y in range(H)]
+    out = im.copy()
+    for y in range(H):
+        for x in range(W):
+            if not mask[y][x] and any(0 <= x + a < W and 0 <= y + b < H and mask[y + b][x + a]
+                                      for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), INK)
+    return out
+
+
 REFS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gift_refs")
 CW, CH = 38, 48          # обкладинка в пікселях гри
 
@@ -362,6 +464,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     woody_pop().save(os.path.join(OUT, "woody_pop.png"))
     dog_on_books().save(os.path.join(OUT, "dog_books.png"))
+    leb1ga_figure().save(os.path.join(OUT, "leb1ga_pop.png"))
     for name, (pts, col, title) in BOOKS.items():
         book(name, pts, col, title).save(os.path.join(OUT, name + ".png"))
     print("ok")

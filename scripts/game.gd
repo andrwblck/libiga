@@ -56,6 +56,8 @@ const SHOP_ORDER := ["armor", "mavic", "boots", "tyre", "wheel"]
 const GIFTS := {
 	"woody_pop": {"short": "Вуді №487", "name": "Фігурка «Вуді Вудпекер» №487 у коробці",
 		"desc": "Вінілова фігурка дятла, серія Animation. Не розпакована!", "tex": "res://assets/gifts/woody_pop.png"},
+	"leb1ga_pop": {"short": "Leb1ga №01", "name": "Фанко-фігурка «Leb1ga» №01",
+		"desc": "Капелюх, кучері, тапки-рибки, золотий ключ і скриня. На підставці — табличка «Leb1ga».", "tex": "res://assets/gifts/leb1ga_pop.png"},
 	"dog_books": {"short": "Пес з клешнею", "name": "Фігурка «Наш чау-чау на книжках»",
 		"desc": "Пухнастий пес сидить на стосі книжок і гордо тримає в зубах клешню краба.", "tex": "res://assets/gifts/dog_books.png"},
 	"book_fish": {"short": "Риба навколо нас", "name": "Книга «Риба навколо нас»",
@@ -68,7 +70,7 @@ const GIFTS := {
 		"desc": "«Ваша необхідна посилка від…» Чоловік у костюмі з фіолетовим раком.", "tex": "res://assets/gifts/book_misha.png"},
 }
 ## Що вже стоїть у шафі на початку гри. Нове сюди — з'явиться і в старих збереженнях (один раз).
-const START_GIFTS := {"woody_pop": 1, "dog_books": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
+const START_GIFTS := {"leb1ga_pop": 1, "woody_pop": 1, "dog_books": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
 const DELIVERY_HOURS := 3.0
 const CAR_SLOTS := 20
 var bank := 0              # гривні на банці
