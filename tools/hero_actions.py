@@ -262,8 +262,10 @@ def walk_cycle(src):
         fr = np.zeros_like(src)
         fr[bob:HIP_Y + bob] = src[:HIP_Y]
         legs = np.zeros_like(src)
-        _leg(legs, 19.5, HIP_Y + bob - 2, phase + 0.5, JEANS_BACK)  # задня нога
-        _leg(legs, 26.5, HIP_Y + bob - 2, phase, JEANS)             # передня нога
+        # герой у 3/4, повернутий праворуч: до глядача ближча його ПРАВА нога (на екрані ліва).
+        # спершу дальня (темніша), потім ближня — вона проходить попереду, коли ноги перехрещуються
+        _leg(legs, 26.5, HIP_Y + bob - 2, phase + 0.5, JEANS_BACK)  # ліва нога героя (дальня)
+        _leg(legs, 19.5, HIP_Y + bob - 2, phase, JEANS)             # права нога героя (ближня)
         a = legs[..., 3] > 0
         n = np.zeros_like(a)
         n[1:] |= a[:-1]; n[:-1] |= a[1:]; n[:, 1:] |= a[:, :-1]; n[:, :-1] |= a[:, 1:]
