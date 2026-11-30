@@ -154,6 +154,7 @@ func _start_throw() -> void:
 func _release_jar() -> void:
 	throw_queued = false
 	_pose(FRAME_THROW, 0.2)    # рука вперед
+	Game.sfx("throw")
 	var j = JAR.new()
 	j.dir = aim
 	j.position = position + aim * 14
@@ -164,6 +165,7 @@ func _interact() -> void:
 	if carrying_dog:
 		var spot := global_position + aim * 26
 		carrying_dog.put_down(spot)
+		Game.sfx("putdown")
 		carrying_dog = null
 		Game.show_toast("Пес знову бігає")
 		return
@@ -171,6 +173,7 @@ func _interact() -> void:
 		var dog = d
 		if dog.visible and dog.global_position.distance_to(global_position) < 40:
 			dog.pick_up()
+			Game.sfx("pickup")
 			carrying_dog = dog
 			pose_time = 0.0
 			catch_icon.hide()
@@ -216,6 +219,7 @@ func _start_fishing(spot: Vector2) -> void:
 	tw.tween_callback(_bobber_out)
 	tw.tween_method(_bobber_fly, 0.0, 1.0, 0.5)
 	tw.tween_callback(_bobber_landed)
+	Game.sfx("cast")
 	Game.show_toast("Закинув! Чекай «!» і тисни E")
 
 func _bobber_out() -> void:
@@ -230,6 +234,7 @@ func _bobber_fly(t: float) -> void:
 func _bobber_landed() -> void:
 	fishing = Fishing.WAITING
 	fish_timer = randf_range(2.0, 5.0)
+	Game.sfx("splash")
 	_splash(bobber_spot)
 
 func _update_fishing(delta: float) -> void:
@@ -244,6 +249,7 @@ func _update_fishing(delta: float) -> void:
 			fishing = Fishing.BITE
 			fish_timer = 0.9  # час на реакцію
 			alert.show()
+			Game.sfx("bite")
 			_splash(bobber_spot)
 	elif fishing == Fishing.BITE:
 		fish_timer -= delta
@@ -251,6 +257,7 @@ func _update_fishing(delta: float) -> void:
 		rod_angle = ROD_REST + 0.15 + sin(t * 40.0) * 0.08           # вудка гнеться
 		if fish_timer <= 0.0:
 			Game.show_toast("Риба зірвалась...")
+			Game.sfx("fail")
 			_reel(false)
 			return
 	if fishing_line and bobber and bobber.visible:
@@ -265,6 +272,7 @@ func _reel_in() -> void:
 		_reel(true)
 	elif fishing == Fishing.WAITING:
 		Game.show_toast("Змотав вудку")
+		Game.sfx("click")
 		_reel(false)
 
 func _reel(caught: bool) -> void:
@@ -288,8 +296,10 @@ func _finish_reel(caught: bool) -> void:
 	var item := Game.roll_catch()
 	Game.add_catch(item)
 	if item["value"] > 0:
+		Game.sfx("catch")
 		Game.show_toast("Спіймав: %s! (+%d до улову)" % [item["name"], item["value"]])
 	else:
+		Game.sfx("fail")
 		Game.show_toast("Спіймав... %s. Ну хоч не порожньо" % item["name"])
 	_show_catch(item["frame"])
 
@@ -340,6 +350,7 @@ func take_damage(amount: int, from_dir: Vector2) -> void:
 		carrying_dog.put_down(global_position - from_dir.normalized() * 24)
 		carrying_dog = null
 	hp -= amount
+	Game.sfx("hurt")
 	invincible = 1.0
 	knockback = from_dir.normalized() * 240
 	Game.hp_changed.emit(hp, max_hp)

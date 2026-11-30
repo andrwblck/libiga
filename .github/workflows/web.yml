@@ -1,17 +1,17 @@
-# Збирає веб-версію гри і публікує її на GitHub Pages при кожному пуші.
+# Збирає веб-версію гри при кожному пуші, проганяє автотест
+# і (для основної гілки) публікує готову гру в гілку web-build — звідти її роздає Render.
 name: Web build
 
 on:
   push:
+    branches-ignore: [web-build]
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -37,16 +37,26 @@ jobs:
           mkdir -p build/web
           godot --headless --export-release "Web" build/web/index.html
           ls -la build/web
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: web
           path: build/web
 
-  deploy:
+  publish:
+    # тільки основна гілка репозиторію потрапляє на сайт
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     needs: export
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: site
+      - name: Опублікувати в гілку web-build (для Render)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: web-build
+          publish_dir: ./site
+          force_orphan: true
+          commit_message: "Збірка гри"

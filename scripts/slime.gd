@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: int, from_dir: Vector2) -> void:
 	hp -= amount
+	Game.sfx("hit", global_position)
 	knockback = from_dir * 280
 	sprite.modulate = Color(3, 3, 3)
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.15)
@@ -50,6 +51,7 @@ func take_damage(amount: int, from_dir: Vector2) -> void:
 		_die()
 
 func _die() -> void:
+	Game.sfx("slime_die", global_position)
 	var coin_scene: PackedScene = load("res://scenes/coin.tscn")
 	for i in gold_drop:
 		var coin: Node2D = coin_scene.instantiate()

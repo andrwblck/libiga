@@ -7,6 +7,7 @@ const JOY_RADIUS := 33.0
 const ATTACK_POS := Vector2(435, 216)
 const TALK_POS := Vector2(393, 174)
 const FULL_POS := Vector2(459, 18)
+const PAUSE_POS := Vector2(429, 18)
 const BTN_RADIUS := 21.0
 
 var joy_touch := -1
@@ -31,6 +32,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 	if e.pressed:
 		if e.position.distance_to(FULL_POS) < 16:
 			_toggle_fullscreen()
+		elif e.position.distance_to(PAUSE_POS) < 14:
+			_send_action("pause", true)
+			_send_action("pause", false)
 		elif e.position.distance_to(ATTACK_POS) < BTN_RADIUS + 4:
 			_press(e.index, "attack")
 		elif e.position.distance_to(TALK_POS) < BTN_RADIUS + 4:
@@ -99,3 +103,5 @@ func _draw() -> void:
 	draw_string(font, TALK_POS + Vector2(-4, 4), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	# кнопка повноекранного режиму
 	draw_rect(Rect2(FULL_POS - Vector2(9, 7), Vector2(18, 14)), bright, false, 1.0)
+	draw_rect(Rect2(PAUSE_POS + Vector2(-5, -7), Vector2(3, 14)), bright)  # кнопка паузи
+	draw_rect(Rect2(PAUSE_POS + Vector2(2, -7), Vector2(3, 14)), bright)

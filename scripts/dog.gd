@@ -61,6 +61,7 @@ func _next_state() -> void:
 	elif r < 0.9:
 		state = State.BARK
 		state_time = 0.8
+		Game.sfx("bark", global_position)
 	else:
 		state = State.IDLE
 		state_time = randf_range(1.0, 2.5)
@@ -79,4 +80,5 @@ func put_down(at: Vector2) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	state = State.BARK  # радіє, що на землі
 	state_time = 0.8
+	Game.sfx("bark", global_position)
 	anim = 0.0

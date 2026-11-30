@@ -12,4 +12,5 @@ func _ready() -> void:
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
 		Game.add_gold(value)
+		Game.sfx("coin")
 		queue_free()

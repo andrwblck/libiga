@@ -18,6 +18,7 @@ func talk() -> void:
 	if Game.fish_value > 0:
 		var n := Game.fish_count
 		var earned := Game.sell_fish()
+		Game.sfx("coin")
 		lines.append("Ого, %d риб! Беру все за %d золота." % [n, earned])
 	elif Game.fish_count == 0 and quest_done:
 		lines.append("Будеш на ставку — неси рибу, куплю.")
@@ -27,6 +28,7 @@ func talk() -> void:
 	elif slimes_left == 0:
 		quest_done = true
 		Game.add_gold(reward)
+		Game.sfx("quest")
 		lines.append("Ти розігнав усіх слизнів! Тримай %d золота." % reward)
 	else:
 		lines.append("Здоров, сусіде! Слизні знову лізуть на луки.")

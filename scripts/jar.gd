@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 
 func _shatter() -> void:
 	set_physics_process(false)
+	Game.sfx("glass", global_position)
 	sprite.hide()
 	var p := CPUParticles2D.new()
 	p.position = sprite.position

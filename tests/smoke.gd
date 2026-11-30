@@ -8,6 +8,19 @@ func frames(n: int) -> void:
 		await get_tree().physics_frame
 
 func _ready() -> void:
+	# 0. головне меню
+	var menu = load("res://scenes/menu.tscn").instantiate()
+	add_child(menu)
+	await frames(3)
+	assert(menu.main_box.get_child_count() >= 3, "немає кнопок меню")
+	var was: bool = Game.sound_on
+	menu._on_sound()
+	assert(Game.sound_on != was, "кнопка звуку не працює")
+	menu._on_sound()
+	menu.queue_free()
+	await frames(2)
+	print("меню: ok, кнопок ", menu.main_box.get_child_count())
+
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
@@ -76,5 +89,12 @@ func _ready() -> void:
 	assert(Game.gold >= 13 and Game.fish_value == 0, "дід не купив рибу")
 	Game.end_dialogue()
 	await frames(5)
+	# 5. пауза
+	var ui = main.get_node("UI")
+	ui.toggle_pause()
+	assert(get_tree().paused and ui.pause_panel.visible, "пауза не вмикається")
+	ui.toggle_pause()
+	assert(not get_tree().paused, "пауза не вимикається")
+	Game.sfx("bark", p.global_position)
 	print("SMOKE OK")
 	get_tree().quit()

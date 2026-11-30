@@ -6,11 +6,18 @@
 1. Godot **4.3 або новіший** → Import → вибери `project.godot` у цій папці.
 2. Натисни **F5** (Run Project).
 
-## Грати в браузері (ПК і телефон)
-https://andrwblck.github.io/libiga/
+## Грати в браузері (ПК і телефон) — Render
+Після кожного пушу GitHub Actions збирає гру, проганяє автотест і кладе готову веб-версію
+в гілку **`web-build`**. Render роздає її як звичайний сайт.
 
-Веб-версія збирається автоматично (GitHub Actions → `.github/workflows/web.yml`) при кожному пуші.
-Перший раз увімкни: Settings → Pages → Source: **GitHub Actions**.
+Налаштування Render (один раз):
+1. render.com → **New → Static Site** → підключи репозиторій `andrwblck/libiga`
+2. **Branch:** `web-build`
+3. **Build Command:** залиш порожнім
+4. **Publish Directory:** `.`
+5. **Create Static Site** — Render дасть посилання на кшталт `https://libiga.onrender.com`
+
+Далі кожен пуш оновлює сайт сам (Render помічає нову збірку в `web-build`).
 
 Вручну: Godot → Project → Export → Web (потрібні Export Templates: Editor → Manage Export Templates).
 
@@ -20,8 +27,11 @@ https://andrwblck.github.io/libiga/
 | Рух | WASD / стрілки | джойстик (ліва половина екрана) |
 | Кинути скляну банку | Пробіл / J | кнопка «КИНУТИ» |
 | Говорити / рибалити / підняти-опустити пса / далі | E / Enter | кнопка «E» |
+| Пауза | Esc / P | кнопка «II» вгорі |
 
 ## Що є
+- Головне меню (Грати, Звук, Керування) і пауза
+- Піксельні 8-біт звуки (гавкіт, кидок, скло, слизні, монети, риболовля) і фонова чіптюн-мелодія
 - Великий світ 80x50 тайлів (2560x1600 px) з лісом по краях
 - Будинок з черепичним дахом і терасою (стіл з парасолею, вазони), під'їзд з плиткою і чорний седан
 - Ставок з лататтям і очеретом. **Риболовля:** підійди до води, E — закинути, коли над головою «!» — швидко E
@@ -34,7 +44,7 @@ https://andrwblck.github.io/libiga/
 assets/   PNG-графіка (світ — тайли 32x32, герой — кадри 48x48)
 scenes/   main, player, slime, npc, coin
 scripts/  game (глобальний стан, таблиця улову), main (будує світ), player, bottle, pond, npc, slime, ui
-tools/    gen_world.py — світ; cut_reference.py — герой з референсу; hero_actions.py — банка, кидок, вудка, пес на плечах; cut_dog.py — пес з референсу
+tools/    gen_world.py — світ; cut_reference.py — герой з референсу; hero_actions.py — банка, кидок, вудка, пес на плечах; cut_dog.py — пес з референсу; gen_sfx.py — звуки й музика; gen_title.py — фон меню
 tests/    smoke — автотест (запускається на GitHub при кожному пуші)
 ```
 
