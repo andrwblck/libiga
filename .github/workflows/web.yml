@@ -26,16 +26,12 @@ jobs:
           mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
       - name: Імпорт ресурсів
         run: timeout 300 godot --headless --editor --quit || true
-      - name: Діагностика витоків (до тесту)
-        run: timeout 120 godot --headless --verbose --quit-after 120 2>&1 | grep -iE -A2 "leaked instance|still in use|resource:|orphan" | head -40 || true
       - name: Перевірка запуску (smoke-тест)
         run: |
           timeout 120 godot --headless --quit-after 600 2>&1 | tee run.log || true
           timeout 120 godot --headless res://tests/smoke.tscn 2>&1 | tee -a run.log || true
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:|Assertion failed" run.log; then echo "Гра впала з помилкою"; exit 1; fi
           grep -q "SMOKE OK" run.log || { echo "Автотест не дійшов до кінця"; exit 1; }
-      - name: Діагностика витоків
-        run: timeout 120 godot --headless --verbose --quit-after 120 2>&1 | grep -iE -A2 "leaked instance|still in use|resource:|orphan" | head -40 || true
       - name: Експорт Web
         run: |
           mkdir -p build/web

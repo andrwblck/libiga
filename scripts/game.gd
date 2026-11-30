@@ -32,6 +32,8 @@ var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
 var music := AudioStreamPlayer.new()
+# без екрана (автотест на GitHub) звук не граємо — там немає звукової карти
+var audio_enabled := DisplayServer.get_name() != "headless"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # звук і меню працюють і на паузі
@@ -57,7 +59,7 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- звук
 ## Програти звук. at — де він лунає у світі (тихіше, якщо далеко від героя).
 func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
-	if not _streams.has(sound):
+	if not audio_enabled or not _streams.has(sound):
 		return
 	var vol := 0.0
 	if at != Vector2.INF:
@@ -75,7 +77,7 @@ func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
 	p.play()
 
 func play_music() -> void:
-	if not music.playing:
+	if audio_enabled and not music.playing:
 		music.play()
 
 func set_sound(on: bool) -> void:
