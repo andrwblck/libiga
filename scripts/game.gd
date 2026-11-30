@@ -129,7 +129,77 @@ func _load_settings() -> void:
 		sound_on = cfg.get_value("audio", "on", true)
 	AudioServer.set_bus_mute(0, not sound_on)
 
+# ---------------------------------------------------------------- збереження
+## Файл у user:// — у браузері це IndexedDB (як localStorage), на ПК — тека даних гри.
+const SAVE_PATH := "user://save.json"
+const SAVE_VERSION := 1
+var pending_world := {}  # що застосувати до світу, коли він збудується (після «Продовжити»)
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func save_game() -> void:
+	var world = get_tree().get_first_node_in_group("world")
+	if not playing or world == null:
+		return
+	var data := {
+		"version": SAVE_VERSION,
+		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
+		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
+		"day": day, "hour": hour, "mice_caught": mice_caught,
+		"world": world.save_state(),
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+		f.close()
+
+func load_save() -> Dictionary:
+	if not has_save():
+		return {}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	return data if data is Dictionary and data.get("version", 0) == SAVE_VERSION else {}
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(SAVE_PATH)
+
+## Глобальний стан із збереження; світ (город, герой...) — коли main збудується
+func apply_save(data: Dictionary) -> void:
+	gold = int(data.get("gold", 0))
+	fish_count = int(data.get("fish_count", 0))
+	fish_value = int(data.get("fish_value", 0))
+	seeds = _int_dict(data.get("seeds", {}))
+	produce = _int_dict(data.get("produce", {}))
+	selected_seed = data.get("selected_seed", "radish")
+	water = int(data.get("water", 0))
+	day = int(data.get("day", 1))
+	hour = float(data.get("hour", 7.0))
+	mice_caught = int(data.get("mice_caught", 0))
+	pending_world = data.get("world", {})
+	in_dialogue = false
+
+func _int_dict(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:  # JSON робить усі числа float — повертаємо цілі
+		out[k] = int(d[k])
+	return out
+
+func continue_game() -> void:
+	apply_save(load_save())
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+func _notification(what: int) -> void:
+	# згорнули вкладку / застосунок, закривають вікно — зберігаємо
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		save_game()
+
 func go_to_menu() -> void:
+	save_game()
 	get_tree().paused = false
 	playing = false
 	in_dialogue = false
@@ -177,6 +247,7 @@ func new_day() -> void:
 	day += 1
 	hour = DAY_START
 	day_changed.emit(day)
+	save_game()
 
 func clock_text() -> String:
 	var h := int(hour)
@@ -265,6 +336,8 @@ func end_dialogue() -> void:
 	dialogue_finished.emit()
 
 func new_game() -> void:
+	delete_save()
+	pending_world = {}
 	reset_farm()
 	gold = 0
 	fish_count = 0
@@ -272,10 +345,11 @@ func new_game() -> void:
 	in_dialogue = false
 
 func restart() -> void:
+	# смерть — повертаємось до останнього збереження (якщо є)
 	get_tree().paused = false
-	reset_farm()
-	gold = 0
-	fish_count = 0
-	fish_value = 0
-	in_dialogue = false
+	var data := load_save()
+	if data.is_empty():
+		new_game()
+	else:
+		apply_save(data)
 	get_tree().call_deferred("reload_current_scene")

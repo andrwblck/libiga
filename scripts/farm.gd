@@ -226,6 +226,25 @@ func do_action(i: int) -> String:
 	_refresh(i)
 	return tool
 
+# ---------------------------------------------------------------- збереження
+const SAVED_KEYS := ["tilled", "crop", "growth", "watered", "weeds", "pest"]
+
+func save_state() -> Array:
+	var out := []
+	for p in plots:
+		var d := {}
+		for k in SAVED_KEYS:
+			d[k] = p[k]
+		out.append(d)
+	return out
+
+func load_state(saved: Array) -> void:
+	for i in mini(saved.size(), plots.size()):
+		for k in SAVED_KEYS:
+			if saved[i].has(k):
+				plots[i][k] = int(saved[i][k]) if k == "growth" else saved[i][k]
+		_refresh(i)
+
 # ---------------------------------------------------------------- миші
 ## Яку лунку погризти: спершу достиглі, потім будь-які з рослиною (-1 — нема чого)
 func pick_for_mouse() -> int:

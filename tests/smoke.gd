@@ -237,6 +237,48 @@ func _ready() -> void:
 	Game.end_dialogue()
 	assert(grouch.quest_done and Game.gold == gold0 + grouch.reward, "Бурчун не дав нагороду")
 
+	# 8. збереження і завантаження
+	var farm3 = get_tree().get_first_node_in_group("farm")
+	Game.gold = 77
+	Game.seeds["watermelon"] = 2
+	farm3.plots[3]["tilled"] = true
+	farm3.plots[3]["crop"] = "tomato"
+	farm3.plots[3]["growth"] = 2
+	farm3.plots[3]["weeds"] = true
+	p.global_position = Vector2(1500, 1100)
+	var day_saved: int = Game.day
+	Game.save_game()
+	assert(Game.has_save(), "файл збереження не створився")
+	var data: Dictionary = Game.load_save()
+	assert(int(data["gold"]) == 77, "золото не збереглось")
+	# псуємо стан
+	Game.gold = 0
+	Game.seeds.erase("watermelon")
+	Game.day = 99
+	farm3.plots[3]["crop"] = ""
+	farm3._refresh(3)
+	p.global_position = Vector2(300, 300)
+	# завантажуємо
+	Game.apply_save(data)
+	main.load_state(Game.pending_world)
+	Game.pending_world = {}
+	assert(Game.gold == 77 and Game.seeds.get("watermelon", 0) == 2 and Game.day == day_saved, "глобальний стан не відновився")
+	assert(farm3.plots[3]["crop"] == "tomato" and farm3.plots[3]["growth"] == 2 and farm3.plots[3]["weeds"], "город не відновився")
+	assert(p.global_position.distance_to(Vector2(1500, 1100)) < 1.0, "герой не на своєму місці")
+	assert(typeof(Game.seeds["watermelon"]) == TYPE_INT, "числа мають бути цілими")
+	# меню бачить збереження
+	var menu2 = load("res://scenes/menu.tscn").instantiate()
+	add_child(menu2)
+	await frames(2)
+	var first_text: String = menu2.main_box.get_child(0).text
+	print("меню з сейвом: ", first_text)
+	assert(first_text.begins_with("Продовжити"), "немає кнопки «Продовжити»")
+	menu2._on_play()
+	assert(Game.has_save() and menu2.new_btn.text.begins_with("Точно"), "нова гра має питати підтвердження")
+	menu2.queue_free()
+	await frames(2)
+	print("збереження: ok")
+
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()

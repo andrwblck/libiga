@@ -3,6 +3,7 @@ extends StaticBody2D
 
 var anim := 0.0
 var met := false
+var npc_name := "Баба Галя"
 
 @onready var sprite: Sprite2D = $Sprite
 

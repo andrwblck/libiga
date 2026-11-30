@@ -63,11 +63,64 @@ func _ready() -> void:
 	_spawn_characters()
 	add_child(daylight)
 	_build_winter()
+	add_to_group("world")
 	Game.playing = true
+	if not Game.pending_world.is_empty():
+		load_state(Game.pending_world)
+		Game.pending_world = {}
+		Game.show_toast("Прогрес завантажено. День %d" % Game.day)
+
+# ---------------------------------------------------------------- збереження світу
+var autosave_timer := 10.0
+
+func save_state() -> Dictionary:
+	var hero = get_tree().get_first_node_in_group("player")
+	var dog = get_tree().get_first_node_in_group("dog")
+	var farm = get_tree().get_first_node_in_group("farm")
+	var npcs := {}
+	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get("npc_name") == "Бурчун":
+			npcs["grouch_done"] = n.quest_done
+		elif n.get("npc_name") == "Баба Галя":
+			npcs["baba_met"] = n.met
+	var dog_pos: Vector2 = hero.global_position if dog.carried else dog.global_position
+	return {
+		"player": [hero.global_position.x, hero.global_position.y], "hp": hero.hp,
+		"dog": [dog_pos.x, dog_pos.y],
+		"farm": farm.save_state(), "npcs": npcs,
+	}
+
+func load_state(w: Dictionary) -> void:
+	var hero = get_tree().get_first_node_in_group("player")
+	var dog = get_tree().get_first_node_in_group("dog")
+	var farm = get_tree().get_first_node_in_group("farm")
+	if w.has("player"):
+		hero.global_position = Vector2(w["player"][0], w["player"][1])
+		hero.get_node("Camera2D").reset_smoothing()
+	if w.has("hp"):
+		hero.hp = int(w["hp"])
+		Game.hp_changed.emit(hero.hp, hero.max_hp)
+	if w.has("dog"):
+		dog.global_position = Vector2(w["dog"][0], w["dog"][1])
+	if w.has("farm"):
+		farm.load_state(w["farm"])
+	var npcs: Dictionary = w.get("npcs", {})
+	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get("npc_name") == "Бурчун":
+			n.quest_done = npcs.get("grouch_done", false)
+		elif n.get("npc_name") == "Баба Галя":
+			n.met = npcs.get("baba_met", false)
+	Game.inventory_changed.emit()
+	Game.gold_changed.emit(Game.gold)
+	Game.fish_changed.emit(Game.fish_count, Game.fish_value)
 
 # ---------------------------------------------------------------- день і ніч
 func _process(delta: float) -> void:
 	daylight.color = sky_color(Game.hour)
+	autosave_timer -= delta
+	if autosave_timer <= 0.0:
+		autosave_timer = 10.0
+		Game.save_game()
 	_spawn_mice(delta)
 
 static func sky_color(h: float) -> Color:

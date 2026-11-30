@@ -6,6 +6,8 @@ const BG := preload("res://assets/title_bg.png")
 var main_box := VBoxContainer.new()
 var help_panel := PanelContainer.new()
 var sound_btn: Button
+var new_btn: Button
+var confirm_new := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -29,13 +31,19 @@ func _ready() -> void:
 	main_box.position = Vector2(26, 96)
 	main_box.add_theme_constant_override("separation", 6)
 	add_child(main_box)
-	var play := _button("Грати", _on_play)
+	var first: Button
+	if Game.has_save():
+		var d := Game.load_save()
+		first = _button("Продовжити (День %d)" % int(d.get("day", 1)), _on_continue)
+		new_btn = _button("Нова гра", _on_play)
+	else:
+		first = _button("Грати", _on_play)
 	sound_btn = _button("", _on_sound)
 	_button("Керування", func(): _show_help(true))
 	if not OS.has_feature("web"):
 		_button("Вийти", func(): get_tree().quit())
 	_update_sound_text()
-	play.grab_focus()
+	first.grab_focus()
 
 	# вікно з керуванням
 	help_panel.add_theme_stylebox_override("panel", panel_style())
@@ -74,8 +82,16 @@ func _button(text: String, cb: Callable) -> Button:
 	main_box.add_child(b)
 	return b
 
+func _on_continue() -> void:
+	Game.sfx("click")
+	Game.continue_game()
+
 func _on_play() -> void:
 	Game.sfx("click")
+	if Game.has_save() and not confirm_new:
+		confirm_new = true  # перше натискання — попередження
+		new_btn.text = "Точно? Прогрес зітреться"
+		return
 	Game.new_game()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
