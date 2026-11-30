@@ -522,10 +522,10 @@ func _ready() -> void:
 	# посилки: при першій синхронізації без повідомлення (не спамимо при кожному завантаженні)
 	assert(main.parcels_synced, "посилки не синхронізувались")
 	# зіпсоване/старе збереження не валить гру
-	var bad := {"version": Game.SAVE_VERSION, "seeds": {"radish": 2, "banana": 5}, "produce": {"???": 1},
+	var broken := {"version": Game.SAVE_VERSION, "seeds": {"radish": 2, "banana": 5}, "produce": {"???": 1},
 		"selected_seed": "banana", "home_items": ["armor", "tank"], "car_slots": ["mavic", "nope", null],
 		"orders": [{"item": "boots", "arrive": 1.0}, {"item": "x"}, 5]}
-	Game.apply_save(bad)
+	Game.apply_save(broken)
 	assert(Game.selected_seed == "radish" and not Game.seeds.has("banana") and Game.produce.is_empty(), "невідомі культури пройшли")
 	assert(Game.home_items == ["armor"] and Game.car_slots[0] == "mavic" and Game.car_slots[1] == "" and Game.car_slots.size() == Game.CAR_SLOTS, "невідомі товари пройшли")
 	assert(Game.orders.size() == 1, "зіпсовані замовлення пройшли")
