@@ -1,5 +1,5 @@
-"""Стрім-кімната: фон (неонова кімната), герой у веб-камері, стіл з мікрофоном, іконки лайк/бан.
-Запуск: python3 tools/gen_stream.py шлях/до/референсу_героя.jpg   (pillow, numpy, scipy)
+"""Іконки кнопок стріму (лайк/бан) + запасний намальований варіант кімнати.
+Запуск: python3 tools/gen_stream.py
 Героя для камери вирізаємо з великої фігури на референсі (та сама картинка, що для cut_reference.py)."""
 import math, os, random, sys
 import numpy as np
@@ -191,8 +191,7 @@ def icons():
 
 
 if __name__ == "__main__":
-    room()
-    hero(sys.argv[1])
-    desk_and_mic()
+    # кімнату тепер ріже tools/gen_stream_room.py з референсу; тут — лише іконки кнопок
+    # (room/hero/desk_and_mic лишились як запасний намальований варіант)
     icons()
     print("ok")

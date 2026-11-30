@@ -335,7 +335,7 @@ func _ready() -> void:
 	stream._input(ev)
 	assert(stream.dragging == toxic, "коментар не береться")
 	var mv := InputEventMouseMotion.new()
-	mv.position = stream.ban_center() + Vector2(-55, -2)  # центр коментаря точно над кнопкою
+	mv.position = stream.ban_center() + Vector2(20, 10) - Vector2(stream.msg_w(), stream.MSG_H) / 2.0  # центр коментаря над кнопкою
 	stream._input(mv)
 	var rel := InputEventMouseButton.new()
 	rel.button_index = MOUSE_BUTTON_LEFT
@@ -354,6 +354,10 @@ func _ready() -> void:
 	assert(int(Game.load_save().get("reputation", -1)) == Game.reputation, "репутація не збереглась")
 	stream.queue_free()
 	await frames(2)
+	# стрімер — персонаж: реагує головою
+	stream._react_bad()
+	await frames(4)
+	assert(absf(stream.shake_rot) > 0.01, "стрімер не реагує на помилку")
 	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
 
 	# 5. пауза

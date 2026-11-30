@@ -3,20 +3,34 @@ extends Control
 ## або червонуватому (токсичний) тлі. Перетягни коментар на 👍 ЛАЙК або 🔨 БАН.
 ## Правильно — монети (і серія множить), помилка — мінус репутація. Репутація 0 — стрім закрили.
 
-const MSG_W := 150.0
-const MSG_H := 24.0
+const MSG_H := 22.0
 const CHAT_GAP := 4.0
 const LIFETIME := 9.0           # скільки повідомлення живе в чаті
 const LIKE_COINS := 2
 const BAN_COINS := 3
 const WRONG_REP := 10
 const MISSED_TOXIC_REP := 4
-const CUSTOM_BG := "res://assets/stream_bg.png"
 
-var bg := TextureRect.new()
-var hero := TextureRect.new()
-var mic := TextureRect.new()
-var desk := TextureRect.new()
+# Сцена — шари кімнати 480x268 (tools/gen_stream_room.py). Координати нижче — у пікселях цієї картинки.
+const STAGE := Vector2(480, 268)
+const TORSO_RECT := Rect2(183, 173, 125, 41)   # де лежить вирізаний тулуб
+const HEAD_RECT := Rect2(204, 105, 82, 77)     # де лежить вирізана голова
+const NECK := Vector2(244, 178)                # голова обертається навколо шиї
+const DOG_FEET := Vector2(334, 232)
+const LIKE_AT := Vector2(103, 236)             # зелена позначка на референсі
+const BAN_AT := Vector2(102, 160)              # червона позначка
+const CHAT_AT := Rect2(355, 88, 108, 178)      # зелена рамка (монітор)
+
+var stage := Node2D.new()
+var bg := Sprite2D.new()
+var torso := Sprite2D.new()
+var head := Sprite2D.new()
+var dog := Sprite2D.new()
+# анімація стрімера (керується твінами)
+var nod := 0.0
+var shake_rot := 0.0
+var hop := 0.0
+var dog_bark := 0.0
 var hud := Label.new()
 var end_btn := Button.new()
 var popup := PanelContainer.new()
@@ -39,25 +53,24 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	for t in [bg, hero, mic, desk]:
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(t)
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Якщо є готова картинка кімнати (assets/stream_bg.png) — вона і є вся сцена:
-	# кімната, герой, пес, стіл. Інакше — збірка з намальованих частин.
-	if ResourceLoader.exists(CUSTOM_BG):
-		bg.texture = load(CUSTOM_BG)
-		if bg.texture.get_width() > 700:
-			bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # велику картинку зменшуємо плавно
-		for t in [hero, desk, mic]:
-			t.hide()
-	else:
-		bg.texture = load("res://assets/stream_room.png")
-		hero.texture = load("res://assets/stream_hero.png")
-		desk.texture = load("res://assets/stream_desk.png")
-		mic.texture = load("res://assets/stream_mic.png")
+	stage.show_behind_parent = true  # шари кімнати — під інтерфейсом, який малює _draw
+	add_child(stage)
+	for sp in [bg, torso, head, dog]:
+		sp.centered = false
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		stage.add_child(sp)
+	bg.texture = load("res://assets/stream_bg.png")
+	torso.texture = load("res://assets/stream_torso.png")
+	torso.offset = Vector2(-TORSO_RECT.size.x / 2.0, -TORSO_RECT.size.y)  # дихає від стола вгору
+	head.texture = load("res://assets/stream_head.png")
+	head.offset = HEAD_RECT.position - NECK
+	dog.texture = load("res://assets/dog.png")
+	dog.hframes = 12
+	dog.centered = true
+	dog.offset = Vector2(0, -16)
+	dog.scale = Vector2(1.7, 1.7)
+	dog.flip_h = true  # дивиться на стрімера
+	dog.position = DOG_FEET
 
 	hud.position = Vector2(8, 6)
 	_style(hud, 11, Color.WHITE)
@@ -84,10 +97,13 @@ func _ready() -> void:
 	_toast("В ЕФІРІ! Тягни коментарі: зелені — на ЛАЙК, червоні — на БАН")
 
 func _layout() -> void:
-	var s := get_viewport_rect().size
-	hero.position = Vector2(s.x / 2.0 - 84 - 40, s.y - 70 - 170 + 30)
-	desk.position = Vector2((s.x - 480) / 2.0 - 40, s.y - 70)
-	mic.position = Vector2(s.x / 2.0 - 175 - 40, s.y - 178)
+	var sz := get_viewport_rect().size
+	var k := maxf(sz.x / STAGE.x, sz.y / STAGE.y)  # заповнюємо екран без смуг
+	stage.scale = Vector2(k, k)
+	stage.position = (sz - STAGE * k) / 2.0
+
+func to_screen(p: Vector2) -> Vector2:
+	return stage.position + p * stage.scale.x
 
 func _style(l: Label, size: int, col: Color) -> void:
 	l.add_theme_font_size_override("font_size", size)
@@ -97,21 +113,27 @@ func _style(l: Label, size: int, col: Color) -> void:
 
 # ---------------------------------------------------------------- геометрія
 func chat_rect() -> Rect2:
-	var s := get_viewport_rect().size
-	return Rect2(s.x - MSG_W - 14, 6, MSG_W + 8, s.y - 12)
+	var sz := get_viewport_rect().size
+	var r := Rect2(to_screen(CHAT_AT.position), CHAT_AT.size * stage.scale.x)
+	return r.intersection(Rect2(Vector2(4, 4), sz - Vector2(8, 8)))
+
+func msg_w() -> float:
+	return chat_rect().size.x - 8.0
+
+func _clamp_btn(p: Vector2) -> Vector2:
+	var sz := get_viewport_rect().size
+	return p.clamp(Vector2(BTN_R + 4, BTN_R + 4), sz - Vector2(BTN_R + 4, BTN_R + 16))
 
 func like_center() -> Vector2:
-	var s := get_viewport_rect().size
-	return Vector2(s.x / 2.0 - 40 - 58, s.y - 42)
+	return _clamp_btn(to_screen(LIKE_AT))
 
 func ban_center() -> Vector2:
-	var s := get_viewport_rect().size
-	return Vector2(s.x / 2.0 - 40 + 58, s.y - 42)
+	return _clamp_btn(to_screen(BAN_AT))
 
-const BTN_R := 32.0
+const BTN_R := 28.0
 
 func _msg_rect(m: Dictionary) -> Rect2:
-	return Rect2(m["pos"], Vector2(MSG_W, MSG_H))
+	return Rect2(m["pos"], Vector2(msg_w(), MSG_H))
 
 # ---------------------------------------------------------------- коментарі
 func difficulty() -> float:
@@ -125,7 +147,7 @@ func spawn_message(good: Variant = null) -> Dictionary:
 		"good": is_good, "tint": tint, "age": 0.0,
 		"glyphs": _scribble(rng.randi_range(9, 15)), "name_glyphs": _scribble(rng.randi_range(4, 7)),
 		"name_col": Color.from_hsv(rng.randf(), 0.6, 1.0),
-		"pos": Vector2(chat_rect().position.x + 4, get_viewport_rect().size.y),
+		"pos": Vector2(chat_rect().position.x + 4, chat_rect().end.y),
 	}
 	messages.append(m)
 	return m
@@ -152,6 +174,7 @@ func judge(m: Dictionary, liked: bool) -> void:
 		Game.reputation = mini(100, Game.reputation + 1)
 		viewers += rng.randi_range(1, 3)
 		Game.sfx("coin")
+		_react_good()
 		_float("+%d" % coins + (" x%d" % mult if mult > 1 else ""), at, Color("7ee05a"))
 	else:
 		combo = 0
@@ -159,8 +182,38 @@ func judge(m: Dictionary, liked: bool) -> void:
 		viewers = maxi(3, viewers - rng.randi_range(2, 5))
 		shake = 0.35
 		Game.sfx("fail")
+		_react_bad()
 		_float("-%d реп" % WRONG_REP, at, Color("ff5050"))
 		_check_reputation()
+
+## Стрімер — персонаж: киває на правильне, мотає головою на помилку, на серії підстрибує
+func _react_good() -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "nod", 3.0, 0.08)
+	tw.tween_property(self, "nod", 0.0, 0.1)
+	tw.tween_property(self, "nod", 2.0, 0.08)
+	tw.tween_property(self, "nod", 0.0, 0.1)
+	if combo > 0 and combo % 5 == 0:
+		var hp := create_tween()
+		hp.tween_property(self, "hop", 7.0, 0.15).set_ease(Tween.EASE_OUT)
+		hp.tween_property(self, "hop", 0.0, 0.2).set_ease(Tween.EASE_IN)
+
+func _react_bad() -> void:
+	var tw := create_tween()
+	for a in [0.14, -0.14, 0.1, -0.1, 0.0]:
+		tw.tween_property(self, "shake_rot", a, 0.07)
+
+func _animate_hero() -> void:
+	var breath := sin(elapsed * 2.2)
+	torso.position = Vector2(TORSO_RECT.position.x + TORSO_RECT.size.x / 2.0, TORSO_RECT.end.y - hop * 0.5)
+	torso.scale.y = 1.0 + breath * 0.015
+	head.position = NECK + Vector2(0, -breath * 0.7 - hop + nod)
+	head.rotation = sin(elapsed * 1.1) * 0.03 + shake_rot
+	# пес: сидить і дихає; на донат — гавкає
+	if dog_bark > 0.0:
+		dog.frame = 9 + mini(2, int((0.8 - dog_bark) * 4.0))
+	else:
+		dog.frame = 7 + int(elapsed * 1.5) % 2
 
 func _check_reputation() -> void:
 	if Game.reputation <= 0 and not ended:
@@ -200,9 +253,11 @@ func _process(delta: float) -> void:
 		Game.add_gold(d)
 		earned += d
 		Game.sfx("quest")
+		Game.sfx("bark")
+		dog_bark = 0.8
 		_toast("ДОНАТ +%d! «на банку»" % d)
 	# повідомлення пливуть угору; найстаріші — зверху
-	var target_y := get_viewport_rect().size.y - MSG_H - 10
+	var target_y := chat_rect().end.y - MSG_H - 4
 	for i in range(messages.size() - 1, -1, -1):
 		var m: Dictionary = messages[i]
 		m["age"] += delta
@@ -215,7 +270,7 @@ func _process(delta: float) -> void:
 		target_y -= MSG_H + CHAT_GAP
 	# що виїхало за верх або застаріло — зникає; пропущений токсик б'є по репутації
 	for m in messages.duplicate():
-		if m != dragging and (m["pos"].y < -MSG_H or m["age"] > LIFETIME):
+		if m != dragging and (m["pos"].y < chat_rect().position.y + 12 or m["age"] > LIFETIME):
 			messages.erase(m)
 			if not m["good"]:
 				combo = 0
@@ -231,8 +286,8 @@ func _process(delta: float) -> void:
 			floaters.erase(f)
 	shake = maxf(0.0, shake - delta)
 	position = Vector2(randf_range(-3, 3), randf_range(-3, 3)) if shake > 0.0 else Vector2.ZERO
-	if hero.visible:
-		hero.position.y = get_viewport_rect().size.y - 210 + sin(elapsed * 2.0) * 1.0  # дихає
+	dog_bark = maxf(0.0, dog_bark - delta)
+	_animate_hero()
 	hud.text = "LIVE   глядачі: %d   золото: %d (+%d)\nрепутація: %d   серія: %d" % [viewers, Game.gold, earned, Game.reputation, combo]
 	queue_redraw()
 
@@ -252,7 +307,7 @@ func _input(event: InputEvent) -> void:
 		elif dragging != null:
 			var m: Dictionary = dragging
 			dragging = null
-			var center: Vector2 = m["pos"] + Vector2(MSG_W, MSG_H) / 2.0
+			var center: Vector2 = m["pos"] + Vector2(msg_w(), MSG_H) / 2.0
 			if center.distance_to(like_center()) < BTN_R + 26:
 				judge(m, true)
 			elif center.distance_to(ban_center()) < BTN_R + 26:
@@ -277,9 +332,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 0.3, 0.6, 0.5), false, 2.0)
 	# кнопки
 	_big_button(like_center(), Color("2fbf5a"), preload("res://assets/icon_like.png"), "ЛАЙК",
-		dragging != null and (dragging["pos"] + Vector2(MSG_W, MSG_H) / 2.0).distance_to(like_center()) < BTN_R + 26)
+		dragging != null and (dragging["pos"] + Vector2(msg_w(), MSG_H) / 2.0).distance_to(like_center()) < BTN_R + 26)
 	_big_button(ban_center(), Color("d8343c"), preload("res://assets/icon_ban.png"), "БАН",
-		dragging != null and (dragging["pos"] + Vector2(MSG_W, MSG_H) / 2.0).distance_to(ban_center()) < BTN_R + 26)
+		dragging != null and (dragging["pos"] + Vector2(msg_w(), MSG_H) / 2.0).distance_to(ban_center()) < BTN_R + 26)
 	# чат
 	var cr := chat_rect()
 	draw_rect(cr, Color(0.05, 0.04, 0.08, 0.72))
