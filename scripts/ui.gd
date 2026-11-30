@@ -27,14 +27,16 @@ func _ready() -> void:
 	style.set_border_width_all(1)
 	style.set_content_margin_all(4)
 	dialogue_panel.add_theme_stylebox_override("panel", style)
-	dialogue_panel.position = Vector2(8, 130)
-	dialogue_panel.size = Vector2(304, 42)
+	dialogue_panel.position = Vector2(70, 124)
+	dialogue_panel.size = Vector2(180, 50)
 	dialogue_label.add_theme_font_size_override("font_size", 8)
 	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.custom_minimum_size = Vector2(296, 34)
+	dialogue_label.custom_minimum_size = Vector2(172, 42)
 	dialogue_panel.add_child(dialogue_label)
 	dialogue_panel.hide()
 	add_child(dialogue_panel)
+
+	add_child(preload("res://scripts/touch_controls.gd").new())
 
 	Game.hp_changed.connect(_on_hp_changed)
 	Game.gold_changed.connect(_on_gold_changed)
@@ -62,7 +64,7 @@ func _on_dialogue_started(who: String, new_lines: PackedStringArray) -> void:
 	dialogue_panel.show()
 
 func _show_line() -> void:
-	dialogue_label.text = "%s: %s\n[E — далі]" % [speaker, lines[line_index]]
+	dialogue_label.text = "%s: %s\n[E / БИТИ — далі]" % [speaker, lines[line_index]]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dialogue_panel.visible:
