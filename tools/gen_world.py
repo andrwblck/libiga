@@ -355,7 +355,7 @@ def pond():
             dx, dy = (x + 0.5 - cx) / ax, (y + 0.5 - cy) / ay
             d = math.hypot(dx, dy) / pond_r(math.atan2(dy, dx))
             if d < 1.0:
-                v = 0.15 + 0.85 * (d ** 1.6) + 0.06 * math.sin(x * 0.21 + y * 0.05) + rng.uniform(-0.04, 0.04)
+                v = 0.12 + 0.88 * (d ** 1.8) + rng.uniform(-0.05, 0.05)
                 if dy < -0.85 * pond_r(math.atan2(dy, dx)) and d > 0.9:
                     v -= 0.25  # тінь від північного берега
                 c[y, x] = ramp_pick(WATER, v, x, y)
