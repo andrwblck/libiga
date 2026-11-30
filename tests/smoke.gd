@@ -386,6 +386,7 @@ func _ready() -> void:
 
 	# 10. онлайн-магазин, доставка, пікап
 	var ui10 = main.get_node("UI")
+	get_tree().get_first_node_in_group("dog").global_position = Vector2(600, 900)  # пес бігає випадково — хай не крутиться під ногами
 	Game.bank = 30000
 	Game.orders = []
 	Game.home_items = []
@@ -495,7 +496,25 @@ func _ready() -> void:
 	p._start_throw()
 	await frames(50)
 	assert(Game.mice_caught == caught12 + 1, "банка не перелетіла паркан")
+	# E діє на найближче: пес, що підбіг, не перебиває двері…
+	var dog12 = get_tree().get_first_node_in_group("dog")
+	var door12 = get_tree().get_first_node_in_group("door")
+	p.global_position = door12.global_position + Vector2(0, 20)
+	dog12.global_position = p.global_position + Vector2(30, 0)
+	p._interact()
+	assert(ui12.house_panel.visible and p.carrying_dog == null, "пес перебив двері")
+	ui12.close_house_menu()
+	await frames(3)
+	# …а пес упритул береться на руки навіть біля дверей
+	p.global_position = door12.global_position + Vector2(0, 40)
+	dog12.global_position = p.global_position + Vector2(6, 0)
+	p._interact()
+	assert(p.carrying_dog == dog12 and not ui12.house_panel.visible, "пес упритул не піднявся")
+	p._interact()
+	await frames(3)
+	assert(p.carrying_dog == null, "пес не опустився")
 	# меню хати відкривається з краю тераси (не тільки впритул до дверей)
+	dog12.global_position = Vector2(400, 400)  # пес бігає де завгодно — відводимо, щоб тест не залежав від випадку
 	p.global_position = main.HOUSE_BASE + Vector2(0, 52)
 	p._interact()
 	assert(ui12.house_panel.visible, "з тераси не відкривається меню хати")

@@ -220,9 +220,10 @@ func _interact() -> void:
 		carrying_dog = null
 		Game.show_toast("Пес знову бігає")
 		return
-	for d in get_tree().get_nodes_in_group("dog"):
-		var dog = d
-		if dog.visible and dog.global_position.distance_to(global_position) < 40:
+	var near := _nearest_interactable()
+	match near[0]:
+		"dog":
+			var dog = near[1]
 			dog.pick_up()
 			Game.sfx("pickup")
 			carrying_dog = dog
@@ -230,31 +231,26 @@ func _interact() -> void:
 			catch_icon.hide()
 			Game.show_toast("Пес на плечах! E — опустити")
 			return
-	for n in get_tree().get_nodes_in_group("npcs"):
-		var npc = n
-		if npc.global_position.distance_to(global_position) < 48:
-			npc.talk()
+		"npc":
+			near[1].talk()
 			return
-	for pc in get_tree().get_nodes_in_group("parcels"):
-		if pc.global_position.distance_to(global_position) < 36:
+		"parcel":
 			var item := Game.pick_up_parcel()
 			if item != "":
 				Game.sfx("pickup")
 				Game.show_toast("Забрав посилку: %s. Склади в пікап (E біля машини)" % Game.SHOP_ITEMS[item]["short"])
 				_pose(FRAME_THROW, 0.3)
 			return
-	var car = get_tree().get_first_node_in_group("car")
-	if car and car.global_position.distance_to(global_position) < 85:
-		var ui_car = get_tree().get_first_node_in_group("ui")
-		if ui_car:
-			ui_car.car_menu()
-		return
-	var door = get_tree().get_first_node_in_group("door")
-	if door and door.global_position.distance_to(global_position) < 46:
-		var ui = get_tree().get_first_node_in_group("ui")
-		if ui:
-			ui.house_menu()
-		return
+		"car":
+			var ui_car = get_tree().get_first_node_in_group("ui")
+			if ui_car:
+				ui_car.car_menu()
+			return
+		"door":
+			var ui = get_tree().get_first_node_in_group("ui")
+			if ui:
+				ui.house_menu()
+			return
 	var farm = get_tree().get_first_node_in_group("farm")
 	if farm:
 		var used: String = farm.interact(self)
@@ -272,6 +268,30 @@ func _interact() -> void:
 		Game.show_toast("Підійди ближче до лунки — рамка показує, яку обрано")
 	else:
 		Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")
+
+## Що зараз під рукою для E: найближче з урахуванням радіуса дії кожного.
+## Так пес, що підбіг, не перебиває двері, машину, посилку чи розмову, якщо стоїш ближче до них.
+func _nearest_interactable() -> Array:
+	var cands := []
+	for d in get_tree().get_nodes_in_group("dog"):
+		if d.visible:
+			cands.append(["dog", d, 40.0])
+	for n in get_tree().get_nodes_in_group("npcs"):
+		cands.append(["npc", n, 48.0])
+	for pc in get_tree().get_nodes_in_group("parcels"):
+		cands.append(["parcel", pc, 36.0])
+	for kind in ["car", "door"]:
+		var m = get_tree().get_first_node_in_group(kind)
+		if m:
+			cands.append([kind, m, 85.0 if kind == "car" else 46.0])
+	var best := ["", null]
+	var best_k := 1.0
+	for c in cands:
+		var k: float = c[1].global_position.distance_to(global_position) / c[2]
+		if k < best_k:
+			best_k = k
+			best = [c[0], c[1]]
+	return best
 
 # ---------------------------------------------------------------- інструменти городу
 func use_tool(kind: String) -> void:
