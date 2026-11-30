@@ -57,8 +57,7 @@ var fish_count := 0
 var fish_value := 0
 var in_dialogue := false
 var sound_on := true   # увесь звук (шина Master)
-var music_on := true   # тільки музика (окрема шина Music)
-const MUSIC_BUS := "Music"
+var music_on := true   # тільки музика
 
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
@@ -77,7 +76,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # звук і меню працюють і на паузі
 	reset_farm()
 	_setup_inputs()
-	_setup_music_bus()
+	AudioServer.set_bus_mute(0, false)
 	_load_settings()
 	for n in SFX:
 		_streams[n] = load("res://assets/sfx/%s.wav" % n)
@@ -85,10 +84,12 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
-	music.stream = load("res://assets/sfx/music.wav")
+	var track: AudioStreamWAV = load("res://assets/sfx/music.wav")
+	track.loop_mode = AudioStreamWAV.LOOP_FORWARD  # мелодія по колу (вбудоване зациклення WAV)
+	track.loop_begin = 0
+	track.loop_end = int(track.get_length() * track.mix_rate)  # кінець треку в семплах
+	music.stream = track
 	music.volume_db = -6.0
-	music.bus = MUSIC_BUS
-	music.finished.connect(music.play)  # по колу
 	add_child(music)
 
 func _exit_tree() -> void:
@@ -99,8 +100,10 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- звук
 ## Програти звук. at — де він лунає у світі (тихіше, якщо далеко від героя).
+## Звук вмикається/вимикається прапорцями, а не шинами: у браузері Godot 4.3 грає звуки
+## «семплами», і зміни шин під час гри там ненадійні (через це звук зникав).
 func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
-	if not audio_enabled or not _streams.has(sound):
+	if not audio_enabled or not sound_on or not _streams.has(sound):
 		return
 	var vol := 0.0
 	if at != Vector2.INF:
@@ -114,20 +117,11 @@ func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = _streams[sound]
 	p.volume_db = vol
-	p.pitch_scale = randf_range(0.95, 1.05)
 	p.play()
 
 func play_music() -> void:
-	if audio_enabled and not music.playing:
+	if audio_enabled and sound_on and music_on and not music.playing:
 		music.play()
-
-## Окрема шина для музики — її можна вимкнути, не чіпаючи звуки гри
-func _setup_music_bus() -> void:
-	if AudioServer.get_bus_index(MUSIC_BUS) == -1:
-		AudioServer.add_bus()
-		var i := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(i, MUSIC_BUS)
-		AudioServer.set_bus_send(i, "Master")
 
 func set_sound(on: bool) -> void:
 	sound_on = on
@@ -140,8 +134,14 @@ func set_music(on: bool) -> void:
 	_save_settings()
 
 func _apply_audio() -> void:
-	AudioServer.set_bus_mute(0, not sound_on)
-	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC_BUS), not music_on)
+	AudioServer.set_bus_mute(0, false)  # Master завжди увімкнений (раніше його могли заглушити)
+	if sound_on and music_on:
+		play_music()
+	else:
+		music.stop()
+	if not sound_on:
+		for p in _players:
+			p.stop()
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -154,7 +154,6 @@ func _load_settings() -> void:
 	if cfg.load(SETTINGS) == OK:
 		sound_on = cfg.get_value("audio", "on", true)
 		music_on = cfg.get_value("audio", "music", true)
-	_apply_audio()
 
 # ---------------------------------------------------------------- збереження
 ## Файл у user:// — у браузері це IndexedDB (як localStorage), на ПК — тека даних гри.

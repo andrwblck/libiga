@@ -17,14 +17,16 @@ func _ready() -> void:
 	menu._on_sound()
 	assert(Game.sound_on != was, "кнопка звуку не працює")
 	menu._on_sound()
-	# музика вимикається окремо від усього звуку
-	var mbus := AudioServer.get_bus_index(Game.MUSIC_BUS)
-	assert(mbus > 0 and Game.music.bus == Game.MUSIC_BUS, "немає окремої шини для музики")
+	# музика вимикається окремо від усього звуку; шина Master не глушиться ніколи
 	menu._on_music()
-	assert(AudioServer.is_bus_mute(mbus) != Game.music_on, "кнопка музики не працює")
-	assert(AudioServer.is_bus_mute(0) != Game.sound_on, "музика зачепила загальний звук")
+	assert(not Game.music_on and Game.sound_on and not AudioServer.is_bus_mute(0), "кнопка музики зачепила звук")
 	menu._on_music()
-	assert(Game.music_on and not AudioServer.is_bus_mute(mbus), "музика не вмикається назад")
+	menu._on_sound()
+	assert(not Game.sound_on and not AudioServer.is_bus_mute(0), "вимкнення звуку не має глушити шину")
+	menu._on_sound()
+	assert(Game.sound_on and Game.music_on, "звук не вмикається назад")
+	var track: AudioStreamWAV = Game.music.stream
+	assert(track.loop_mode == AudioStreamWAV.LOOP_FORWARD and track.loop_end > 0, "музика не зациклена")
 	print("меню: ok, кнопок ", menu.main_box.get_child_count())
 	menu.queue_free()
 	await frames(2)
