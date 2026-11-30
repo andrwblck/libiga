@@ -5,6 +5,7 @@ var BG: Texture2D = load("res://assets/title_bg.png")
 
 var main_box := VBoxContainer.new()
 var help_panel := PanelContainer.new()
+var help_first: Button  # перша кнопка в довідці (фокус для клавіатури)
 var sound_btn: Button
 var music_btn: Button
 var new_btn: Button
@@ -47,22 +48,31 @@ func _ready() -> void:
 	_update_sound_text()
 	first.grab_focus()
 
-	# вікно з керуванням
+	# вікно з керуванням (компактне: має влазити у 270 px висоти разом з кнопкою «Назад»)
 	help_panel.add_theme_stylebox_override("panel", panel_style())
-	help_panel.position = Vector2((get_viewport_rect().size.x - 360) / 2.0, 40)
-	help_panel.custom_minimum_size = Vector2(360, 190)
+	help_panel.custom_minimum_size = Vector2(360, 0)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var head := Label.new()
+	head.text = "КЕРУВАННЯ"
+	_style(head, 12, Color("fbe14a"), 3)
+	v.add_child(head)
 	var txt := Label.new()
-	txt.text = "КЕРУВАННЯ\n" \
-		+ "ПК: WASD — рух · Пробіл — кинути банку\n" \
+	txt.text = "ПК: WASD — рух · Пробіл — кинути банку\n" \
 		+ "     E — дія · Q — насіння · Esc — пауза\n" \
 		+ "Телефон: ліва половина — джойстик,\n" \
-		+ "     праворуч кнопки КИНУТИ, E, Q\n\n" \
-		+ "E робить усе поруч: говорити, рибалити,\n" \
-		+ "город, пес, хата (стрім, магазин, сон), пікап.\n\n" \
-		+ "Інструкції до міні-ігор:"
+		+ "     праворуч кнопки КИНУТИ, E, Q"
 	_style(txt, 11, Color.WHITE, 3)
 	v.add_child(txt)
+	var txt2 := Label.new()
+	txt2.text = "E робить усе поруч: говорити, рибалити,\n" \
+		+ "город, пес, хата (стрім, магазин, сон), пікап."
+	_style(txt2, 11, Color.WHITE, 3)
+	v.add_child(txt2)
+	var txt3 := Label.new()
+	txt3.text = "Інструкції до міні-ігор:"
+	_style(txt3, 11, Color("c8c0d0"), 3)
+	v.add_child(txt3)
 	var tut := HBoxContainer.new()
 	tut.add_theme_constant_override("separation", 4)
 	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Стрім", "stream"], ["Дорога", "drive"]]:
@@ -73,6 +83,8 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 10)
 		b.pressed.connect(Game.tutorial.open.bind(pair[1]))
 		tut.add_child(b)
+		if help_first == null:
+			help_first = b
 	v.add_child(tut)
 	var back := Button.new()
 	back.text = "Назад"
@@ -128,7 +140,14 @@ func _show_help(on: bool) -> void:
 	if not on:
 		main_box.get_child(0).grab_focus()
 	else:
-		help_panel.get_child(0).get_child(1).get_child(0).grab_focus()
+		help_panel.reset_size()  # по центру екрана — щоб «Назад» завжди було видно
+		help_panel.position = ((get_viewport_rect().size - help_panel.get_combined_minimum_size()) / 2.0).round()
+		help_first.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if help_panel.visible and not Game.tutorial.is_open() and event.is_action_pressed("ui_cancel"):
+		_show_help(false)
+		get_viewport().set_input_as_handled()
 
 # ---------------------------------------------------------------- піксельний стиль
 static func panel_style() -> StyleBoxFlat:

@@ -38,6 +38,14 @@ func _ready() -> void:
 	assert(Game.sound_on and Game.music_on, "звук не вмикається назад")
 	var track: AudioStreamWAV = Game.music.stream
 	assert(track.loop_mode == AudioStreamWAV.LOOP_FORWARD and track.loop_end > 0, "музика не зациклена")
+	# довідка «Як грати» влазить в екран разом з кнопкою «Назад» (раніше «Назад» був нижче краю)
+	menu._show_help(true)
+	await frames(2)
+	var hr: Rect2 = menu.help_panel.get_global_rect()
+	var vs: Vector2 = menu.get_viewport_rect().size
+	assert(hr.position.y >= 0.0 and hr.end.y <= vs.y and hr.position.x >= 0.0 and hr.end.x <= vs.x, "довідка не влазить в екран: %s" % hr)
+	menu._show_help(false)
+	assert(not menu.help_panel.visible and menu.main_box.visible, "довідка не закривається")
 	print("меню: ok, кнопок ", menu.main_box.get_child_count())
 	menu.queue_free()
 	await frames(2)
