@@ -39,5 +39,7 @@ func can_fish_from(world_pos: Vector2) -> bool:
 ## Куди впаде поплавок: у воду між гравцем і центром ставка
 func cast_point(world_pos: Vector2) -> Vector2:
 	var d := water_distance(world_pos)
-	var k := clampf(0.78 / maxf(d, 0.01), 0.0, 1.0)
-	return global_position + (world_pos - global_position) * k
+	var k := clampf(0.5 / maxf(d, 0.01), 0.0, 1.0)
+	var spot := global_position + (world_pos - global_position) * k
+	# не далі ніж 120 px від гравця
+	return world_pos + (spot - world_pos).limit_length(120.0)

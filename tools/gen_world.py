@@ -790,5 +790,5 @@ def small_items():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     ground(); nature(); pond(); house(); terrace(); car()
-    slime(); npc(); bottle(); fish_icons(); small_items()
+    slime(); npc(); fish_icons(); small_items()
     print("ok")

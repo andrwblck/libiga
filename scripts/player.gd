@@ -1,28 +1,42 @@
 extends CharacterBody2D
-## Гравець: рух, кидок баклажкою (ПРОБІЛ), розмова з NPC і риболовля біля ставка (E).
+## Гравець: рух, кидок скляною банкою (ПРОБІЛ), розмова з NPC і риболовля біля ставка (E).
 
 @export var speed := 110.0
 @export var max_hp := 6
-@export var throw_cooldown := 0.45
+@export var throw_cooldown := 0.5
 
-# кадри в assets/player.png
+# кадри в assets/player.png — усі дивляться ПРАВОРУЧ, вліво дзеркалимо
 const FRAME_IDLE := 0
 const FRAMES_WALK := [1, 2]
 const FRAMES_FLEX := [3, 4, 5]
-const BOTTLE := preload("res://scripts/bottle.gd")
+const FRAME_IDLE_JAR := 6
+const FRAMES_WALK_JAR := [7, 8]
+const FRAME_WINDUP := 9
+const FRAME_THROW := 10
+const HAND := Vector2(6, -15)       # права рука стоячого героя відносно ніг (для вудки)
+const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
+
+const JAR := preload("res://scripts/jar.gd")
 const BOBBER_TEX := preload("res://assets/bobber.png")
 const FISH_TEX := preload("res://assets/fish.png")
+const ROD_TEX := preload("res://assets/rod.png")
 
-enum Fishing { NONE, WAITING, BITE }
+enum Fishing { NONE, CASTING, WAITING, BITE, REELING }
+# кути вудки (радіани, 0 — вертикально вгору, + — вперед)
+const ROD_REST := 0.75
+const ROD_BACK := -1.5
+const ROD_UP := -0.35
 
 var hp := max_hp
 var facing := Vector2.DOWN
+var aim := Vector2.RIGHT   # куди летить банка — останній напрямок руху (8 напрямків)
 var anim_time := 0.0
 var attack_cooldown := 0.0
 var invincible := 0.0
 var knockback := Vector2.ZERO
-var flex_time := 0.0
-var flex_frame := 3
+var pose_time := 0.0       # скільки ще тримати «особливий» кадр
+var pose_frame := 0
+var throw_queued := false
 
 var fishing := Fishing.NONE
 var fish_timer := 0.0
@@ -31,6 +45,7 @@ var fishing_line: Line2D
 var bobber_spot := Vector2.ZERO
 var alert := Label.new()
 var catch_icon := Sprite2D.new()
+var rod := Node2D.new()
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -48,10 +63,19 @@ func _ready() -> void:
 	catch_icon.position = Vector2(0, -60)
 	catch_icon.hide()
 	add_child(catch_icon)
+	# вудка: тримається за ручку, обертається навколо руки
+	var rs := Sprite2D.new()
+	rs.texture = ROD_TEX
+	rs.centered = false
+	rs.offset = Vector2(-3, -40)
+	rod.add_child(rs)
+	rod.position = HAND
+	rod.hide()
+	add_child(rod)
 
 func _physics_process(delta: float) -> void:
 	attack_cooldown = max(attack_cooldown - delta, 0.0)
-	flex_time = max(flex_time - delta, 0.0)
+	pose_time = max(pose_time - delta, 0.0)
 	invincible = max(invincible - delta, 0.0)
 	sprite.visible = invincible <= 0.0 or int(invincible * 20) % 2 == 0
 
@@ -64,11 +88,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if input != Vector2.ZERO:
-		# напрямок погляду — по більшій осі
+		aim = input.normalized()
 		facing = Vector2(signf(input.x), 0) if absf(input.x) > absf(input.y) else Vector2(0, signf(input.y))
+		if absf(input.x) > 0.1:
+			sprite.flip_h = input.x < 0
 		anim_time += delta
 	else:
 		anim_time = 0.0
+
+	if throw_queued and pose_time <= 0.0:
+		_release_jar()
 	_update_sprite()
 	_update_fishing(delta)
 
@@ -83,30 +112,42 @@ func _unhandled_input(event: InputEvent) -> void:
 	if fishing != Fishing.NONE:
 		_reel_in()
 	elif act and attack_cooldown <= 0.0:
-		_throw_bottle()
+		_start_throw()
 	elif talk:
 		_interact()
 
 func _update_sprite() -> void:
-	# малюнки дивляться праворуч; для руху вліво дзеркалимо
-	if facing.x != 0:
-		sprite.flip_h = facing.x < 0
-	if flex_time > 0.0:
-		sprite.frame = flex_frame
+	var side := -1.0 if sprite.flip_h else 1.0
+	rod.scale.x = side
+	rod.position = Vector2(HAND.x * side, HAND.y)
+	if pose_time > 0.0:
+		sprite.frame = pose_frame
+	elif fishing != Fishing.NONE:
+		sprite.frame = FRAME_IDLE  # обидві руки на вудці, без банки
 	elif anim_time > 0.0:
-		sprite.frame = FRAMES_WALK[int(anim_time * 6) % 2]
+		sprite.frame = FRAMES_WALK_JAR[int(anim_time * 6) % 2]
 	else:
-		sprite.frame = FRAME_IDLE
+		sprite.frame = FRAME_IDLE_JAR
 
-# ---------------------------------------------------------------- кидок
-func _throw_bottle() -> void:
+func _pose(frame: int, time: float) -> void:
+	pose_frame = frame
+	pose_time = time
+
+# ---------------------------------------------------------------- кидок банкою
+func _start_throw() -> void:
 	attack_cooldown = throw_cooldown
-	flex_time = 0.22
-	flex_frame = FRAMES_FLEX.pick_random()
-	var b = BOTTLE.new()
-	b.dir = facing
-	b.position = position + facing * 10
-	get_parent().add_child(b)
+	if absf(aim.x) > 0.1:
+		sprite.flip_h = aim.x < 0
+	_pose(FRAME_WINDUP, 0.12)  # замах
+	throw_queued = true
+
+func _release_jar() -> void:
+	throw_queued = false
+	_pose(FRAME_THROW, 0.2)    # рука вперед
+	var j = JAR.new()
+	j.dir = aim
+	j.position = position + aim * 14
+	get_parent().add_child(j)
 
 # ---------------------------------------------------------------- розмова і риболовля
 func _interact() -> void:
@@ -120,60 +161,117 @@ func _interact() -> void:
 		if water.can_fish_from(global_position):
 			_start_fishing(water.cast_point(global_position))
 			return
+	Game.show_toast("Тут нема з ким говорити. Риба — біля ставка")
+
+func _rod_tip() -> Vector2:
+	# кінчик вудки у світових координатах
+	return rod.global_position + Vector2(0, -40).rotated(rod.rotation) * Vector2(rod.scale.x, 1)
 
 func _start_fishing(spot: Vector2) -> void:
-	fishing = Fishing.WAITING
-	fish_timer = randf_range(1.5, 4.5)
+	fishing = Fishing.CASTING
 	bobber_spot = spot
-	facing = Vector2(signf(spot.x - global_position.x), 0) if absf(spot.x - global_position.x) > 4 else facing
+	if absf(spot.x - global_position.x) > 4:
+		sprite.flip_h = spot.x < global_position.x
+	_update_sprite()
+	rod.show()
+	rod.rotation = ROD_REST
 	bobber = Sprite2D.new()
 	bobber.texture = BOBBER_TEX
-	bobber.position = spot
-	bobber.z_index = 1
+	bobber.hide()
 	get_parent().add_child(bobber)
 	fishing_line = Line2D.new()
 	fishing_line.width = 1.0
-	fishing_line.default_color = Color(0.95, 0.95, 0.9, 0.8)
+	fishing_line.default_color = Color(0.95, 0.95, 0.9, 0.75)
 	fishing_line.z_index = 1
 	get_parent().add_child(fishing_line)
-	Game.show_toast("Закинув вудку... чекай на «!» і тисни E")
+	# замах назад -> закид вперед -> поплавок летить дугою у воду
+	var tw := create_tween()
+	tw.tween_property(rod, "rotation", ROD_BACK, 0.3).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rod, "rotation", ROD_REST, 0.12)
+	tw.tween_callback(_bobber_out)
+	tw.tween_method(_bobber_fly, 0.0, 1.0, 0.5)
+	tw.tween_callback(_bobber_landed)
+	Game.show_toast("Закинув! Чекай «!» і тисни E")
+
+func _bobber_out() -> void:
+	bobber.show()
+	bobber.position = _rod_tip()
+
+func _bobber_fly(t: float) -> void:
+	var p := _rod_tip().lerp(bobber_spot, t)
+	p.y -= sin(t * PI) * 40.0
+	bobber.position = p
+
+func _bobber_landed() -> void:
+	fishing = Fishing.WAITING
+	fish_timer = randf_range(2.0, 5.0)
+	_splash(bobber_spot)
 
 func _update_fishing(delta: float) -> void:
 	if fishing == Fishing.NONE:
 		return
-	fish_timer -= delta
 	var t := Time.get_ticks_msec() / 1000.0
 	if fishing == Fishing.WAITING:
-		bobber.position = bobber_spot + Vector2(0, sin(t * 3.0) * 1.0)
+		fish_timer -= delta
+		bobber.position = bobber_spot + Vector2(0, sin(t * 3.0))
+		rod.rotation = ROD_REST + sin(t * 1.5) * 0.03
 		if fish_timer <= 0.0:
 			fishing = Fishing.BITE
 			fish_timer = 0.9  # час на реакцію
 			alert.show()
-	else:
-		bobber.position = bobber_spot + Vector2(0, 3 + sin(t * 30.0) * 1.5)
+			_splash(bobber_spot)
+	elif fishing == Fishing.BITE:
+		fish_timer -= delta
+		bobber.position = bobber_spot + Vector2(sin(t * 25.0) * 1.5, 4)  # поплавок тоне
+		rod.rotation = ROD_REST + 0.15 + sin(t * 40.0) * 0.08           # вудка гнеться
 		if fish_timer <= 0.0:
 			Game.show_toast("Риба зірвалась...")
-			_stop_fishing()
+			_reel(false)
 			return
-	var rod_tip := global_position + Vector2(18 * (-1 if sprite.flip_h else 1), -40)
-	fishing_line.points = PackedVector2Array([rod_tip, (rod_tip + bobber.position) / 2 + Vector2(0, 10), bobber.position])
+	if fishing_line and bobber and bobber.visible:
+		var tip := _rod_tip()
+		var sag := 6.0 if fishing == Fishing.WAITING else 0.0
+		fishing_line.points = PackedVector2Array([tip, (tip + bobber.position) / 2 + Vector2(0, sag), bobber.position])
+	elif fishing_line:
+		fishing_line.points = PackedVector2Array()
 
 func _reel_in() -> void:
 	if fishing == Fishing.BITE:
-		var item := Game.roll_catch()
-		Game.add_catch(item)
-		if item["value"] > 0:
-			Game.show_toast("Спіймав: %s! (+%d до улову)" % [item["name"], item["value"]])
-		else:
-			Game.show_toast("Спіймав... %s. Ну хоч не порожньо" % item["name"])
-		_show_catch(item["frame"])
-	else:
+		_reel(true)
+	elif fishing == Fishing.WAITING:
 		Game.show_toast("Змотав вудку")
+		_reel(false)
+
+func _reel(caught: bool) -> void:
+	fishing = Fishing.REELING
+	alert.hide()
+	var tw := create_tween()
+	tw.tween_property(rod, "rotation", ROD_UP, 0.15)
+	tw.parallel().tween_method(_bobber_back, 0.0, 1.0, 0.35)
+	tw.tween_callback(_finish_reel.bind(caught))
+
+func _bobber_back(t: float) -> void:
+	if not bobber:
+		return
+	bobber.position = bobber_spot.lerp(_rod_tip(), t) - Vector2(0, sin(t * PI) * 30.0)
+	fishing_line.points = PackedVector2Array([_rod_tip(), bobber.position])
+
+func _finish_reel(caught: bool) -> void:
 	_stop_fishing()
+	if not caught:
+		return
+	var item := Game.roll_catch()
+	Game.add_catch(item)
+	if item["value"] > 0:
+		Game.show_toast("Спіймав: %s! (+%d до улову)" % [item["name"], item["value"]])
+	else:
+		Game.show_toast("Спіймав... %s. Ну хоч не порожньо" % item["name"])
+	_show_catch(item["frame"])
 
 func _stop_fishing() -> void:
 	fishing = Fishing.NONE
 	alert.hide()
+	rod.hide()
 	if bobber:
 		bobber.queue_free()
 		bobber = null
@@ -181,14 +279,30 @@ func _stop_fishing() -> void:
 		fishing_line.queue_free()
 		fishing_line = null
 
+func _splash(at: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.position = at
+	p.one_shot = true
+	p.amount = 8
+	p.lifetime = 0.4
+	p.explosiveness = 1.0
+	p.direction = Vector2.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 20.0
+	p.initial_velocity_max = 50.0
+	p.gravity = Vector2(0, 200)
+	p.color = Color(0.8, 0.93, 1.0, 0.9)
+	get_parent().add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.6).timeout.connect(p.queue_free)
+
 func _show_catch(frame: int) -> void:
 	var at := AtlasTexture.new()
 	at.atlas = FISH_TEX
 	at.region = Rect2(frame * 32, 0, 32, 16)
 	catch_icon.texture = at
 	catch_icon.show()
-	flex_time = 1.2
-	flex_frame = 4
+	_pose(FRAMES_FLEX[1], 1.2)  # радіє улову
 	get_tree().create_timer(1.5).timeout.connect(catch_icon.hide)
 
 # ---------------------------------------------------------------- здоров'я

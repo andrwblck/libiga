@@ -2,7 +2,7 @@ extends CharacterBody2D
 ## Ворог-слиз: блукає, переслідує гравця поруч, кусає при дотику.
 
 @export var speed := 50.0
-@export var max_hp := 3
+@export var max_hp := 2
 @export var sight := 130.0
 @export var gold_drop := 3
 

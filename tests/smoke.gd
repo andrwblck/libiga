@@ -14,12 +14,13 @@ func _ready() -> void:
 	var p = get_tree().get_first_node_in_group("player")
 	assert(p != null, "немає гравця")
 
-	# 1. кидок баклажкою у слизня
+	# 1. кидок банкою у слизня — по діагоналі, як при русі
 	var s = get_tree().get_first_node_in_group("enemies")
 	var hp_before: int = s.hp
-	p.global_position = s.global_position - Vector2(70, 0)
-	p.facing = Vector2.RIGHT
-	p._throw_bottle()
+	p.global_position = s.global_position - Vector2(60, 50)
+	p.aim = Vector2(60, 50).normalized()
+	p._start_throw()
+	assert(p.sprite.frame == p.FRAME_WINDUP or p.pose_frame == p.FRAME_WINDUP, "немає замаху")
 	await frames(40)
 	var hit: bool = not is_instance_valid(s) or s.hp < hp_before
 	print("кидок: влучив = ", hit)
@@ -29,13 +30,21 @@ func _ready() -> void:
 	var pond = get_tree().get_first_node_in_group("water")
 	p.global_position = pond.global_position + Vector2(0, pond.ay * 1.1)
 	p._interact()
-	assert(p.fishing == p.Fishing.WAITING, "не почалась риболовля")
+	assert(p.fishing == p.Fishing.CASTING, "не почався закид")
+	assert(p.rod.visible, "немає вудки")
+	await frames(70)
+	assert(p.fishing == p.Fishing.WAITING, "поплавок не долетів")
+	var pd: float = pond.water_distance(p.bobber.position)
+	print("поплавок у воді: d = ", pd, ", від гравця ", p.bobber.position.distance_to(p.global_position), " px")
+	assert(pd < 0.95, "поплавок не у воді")
 	p.fish_timer = 0.01
 	await frames(3)
 	assert(p.fishing == p.Fishing.BITE, "немає клювання")
 	p._reel_in()
+	await frames(40)
 	print("улов: ", Game.fish_count, " риб на ", Game.fish_value, " золота")
 	assert(p.fishing == p.Fishing.NONE, "вудка не змоталась")
+	assert(not p.rod.visible, "вудка не схована")
 
 	# 3. розмова з дідом і продаж риби
 	Game.fish_count = 2

@@ -1,4 +1,5 @@
-"""Вирізає героя з референс-картинки (6 поз на шаховому фоні) у спрайт-аркуш assets/player.png.
+"""Вирізає героя з референс-картинки (6 поз на шаховому фоні) у assets/player_base.png.
+Потім tools/hero_actions.py домальовує банку, кидок і збирає assets/player.png.
 
 Запуск:  python3 tools/cut_reference.py шлях/до/референсу.jpg
 Потрібно: pip install pillow numpy scipy
@@ -51,9 +52,9 @@ def main(src):
         # по центру по горизонталі, ноги — внизу кадру
         sheet.alpha_composite(frame, (n * FRAME + (FRAME - w) // 2, FRAME - 1 - h))
         print(f"{name}: {w}x{h}")
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "player.png")
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "player_base.png")
     sheet.save(out)
-    print("saved", out)
+    print("saved", out, "- тепер запусти tools/hero_actions.py")
 
 if __name__ == "__main__":
     main(sys.argv[1])
