@@ -1,5 +1,8 @@
 """Подарунки для шафи (assets/gifts/*.png) — піксельні колекційні речі.
-Запуск: python3 tools/gen_gifts.py   (потрібен pillow)
+Запуск: python3 tools/gen_gifts.py   (потрібні pillow; для книг — numpy і opencv-python-headless)
+
+book_*.png — книги: обкладинка вирізається з фото (tools/gift_refs/*.jpg, кути задані в BOOKS),
+вирівнюється, зменшується до 38x48 і переводиться в обмежену палітру; назви — піксельним шрифтом; зліва корінець.
 
 woody_pop.png — вінілова фігурка дятла в коробці з віконцем, повернута боком
 (видно лицьову сторону, бічну стінку і верх). Розмір 36x48, у шафі малюється 1:1."""
@@ -170,7 +173,133 @@ def woody_pop():
     return out
 
 
+REFS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gift_refs")
+CW, CH = 38, 48          # обкладинка в пікселях гри
+
+# піксельний шрифт 5 рядків заввишки (тільки потрібні літери; «#» — піксель)
+GLYPHS = {
+    "Р": ["##.", "#.#", "##.", "#..", "#.."], "И": ["#..#", "#..#", "#.##", "##.#", "#..#"],
+    "Б": ["###", "#..", "##.", "#.#", "##."], "А": [".#.", "#.#", "###", "#.#", "#.#"],
+    "М": ["#...#", "##.##", "#.#.#", "#...#", "#...#"], "Л": [".##", "#.#", "#.#", "#.#", "#.#"],
+    "Е": ["###", "#..", "##.", "#..", "###"], "Г": ["###", "#..", "#..", "#..", "#.."],
+    "І": ["#", "#", "#", "#", "#"], "О": [".#.", "#.#", "#.#", "#.#", ".#."],
+    "Н": ["#.#", "#.#", "###", "#.#", "#.#"], "В": ["##.", "#.#", "##.", "#.#", "##."],
+    "-": ["..", "..", "##", "..", ".."], "Д": [".###.", ".#.#.", ".#.#.", "#####", "#...#"],
+    "З": ["##.", "..#", ".#.", "..#", "##."], "Я": [".##", "#.#", ".##", "#.#", "#.#"],
+    "Ш": ["#.#.#", "#.#.#", "#.#.#", "#.#.#", "#####"], " ": [".", ".", ".", ".", "."],
+}
+
+
+def text_width(t, scale=1):
+    return (sum(len(GLYPHS[ch][0]) for ch in t) + len(t) - 1) * scale
+
+
+def draw_text(im, t, y, col, scale=1, x=None, shadow=(16, 12, 20, 255)):
+    """Назва по центру обкладинки (або з x), з темною тінню, щоб читалась на будь-якому фоні."""
+    x = 1 + (im.width - 2 - text_width(t, scale)) // 2 if x is None else x   # стовпчик 0 — під ребром корінця
+    for pass_col, off in ((shadow, 1), (col, 0)):
+        cx = x
+        for ch in t:
+            g = GLYPHS[ch]
+            for gy, row in enumerate(g):
+                for gx, v in enumerate(row):
+                    if v == "#":
+                        for sy in range(scale):
+                            for sx in range(scale):
+                                px(im, cx + gx * scale + sx + off, y + gy * scale + sy + off, pass_col)
+            cx += (len(g[0]) + 1) * scale
+
+
+def thin_line(im, y, w, col):
+    x0 = (im.width - w) // 2
+    for x in range(x0, x0 + w):
+        if x % 4 != 3:                                      # «дрібний текст» — штрихи з пробілами
+            px(im, x, y, col)
+
+
+def title_fish(c):
+    draw_text(c, "РИБА", 4, (236, 236, 244, 255), scale=2)
+    thin_line(c, 16, 24, (200, 204, 224, 255))
+
+
+def title_legion(c):
+    draw_text(c, "МИ ЛЕГІОН", 3, (244, 244, 250, 255))
+    thin_line(c, 10, 16, (210, 214, 236, 255))
+    thin_line(c, CH - 4, 20, (200, 204, 220, 255))
+
+
+def title_wof(c):
+    rect(c, 1, 27, CW - 2, CH - 2, (240, 238, 234, 255))   # біла нижня частина обкладинки
+    draw_text(c, "ГАВ-ДЗЯВ", 29, (224, 52, 30, 255), shadow=(250, 200, 190, 255))
+    thin_line(c, 36, 24, (150, 150, 156, 255))
+    for (x, y) in [(4, 40), (12, 42), (22, 41), (29, 43)]:  # лапки
+        rect(c, x, y, x + 1, y + 1, (40, 34, 36, 255))
+
+
+def title_misha(c):
+    rect(c, 1, 27, CW - 2, 37, (92, 52, 176, 255))          # фіолетова плашка
+    rect(c, 1, 27, CW - 2, 27, (128, 92, 214, 255))
+    draw_text(c, "МІШАЛЕНД", 29, (246, 244, 252, 255), shadow=(52, 24, 110, 255))
+    thin_line(c, 35, 20, (200, 186, 240, 255))
+
+
+# кути обкладинки на фото (ліво-верх, право-верх, право-низ, ліво-низ), колір корінця, назва
+BOOKS = {
+    "book_fish":   ([(861, 193), (1503, 186), (1585, 1153), (1004, 1229)], (40, 34, 86), title_fish),
+    "book_legion": ([(1068, 150), (1599, 193), (1671, 988), (1126, 1103)], (36, 52, 120), title_legion),
+    "book_wof":    ([(1133, 7), (1721, 122), (1628, 802), (1057, 788)], (236, 232, 226), title_wof),
+    "book_misha":  ([(1154, 136), (1828, 143), (1843, 1111), (1162, 1133)], (88, 82, 90), title_misha),
+}
+
+
+def cover(name, pts, title):
+    import cv2, numpy as np
+    im = cv2.imread(os.path.join(REFS, name + ".jpg"))
+    big_w, big_h = CW * 10, int(CH * 10 / 0.93)
+    M = cv2.getPerspectiveTransform(np.float32(pts), np.float32([(0, 0), (big_w, 0), (big_w, big_h), (0, big_h)]))
+    w = cv2.warpPerspective(im, M, (big_w, big_h))[: CH * 10]          # знизу пальці — відрізаємо
+    w = cv2.bilateralFilter(w, 9, 60, 9)                                 # згладжуємо шум відео
+    w = cv2.cvtColor(w, cv2.COLOR_BGR2RGB)
+    small = cv2.resize(w, (CW, CH), interpolation=cv2.INTER_AREA).astype(np.float32)
+    lo, hi = np.percentile(small, 2), np.percentile(small, 98)           # автоконтраст
+    small = np.clip((small - lo) * 255.0 / max(hi - lo, 1.0), 0, 255).astype(np.uint8)
+    hsv = cv2.cvtColor(small, cv2.COLOR_RGB2HSV).astype(np.float32)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.3, 0, 255)
+    small = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB)
+    pim = Image.fromarray(small).quantize(colors=14, method=Image.Quantize.MEDIANCUT,
+                                          dither=Image.Dither.NONE).convert("RGBA")
+    title(pim)
+    return pim
+
+
+def book(name, pts, spine_col, title):
+    """Книга стоїть, повернута трохи боком: обкладинка, ліворуч корінець, зверху край сторінок."""
+    W, H = CW + 5, CH + 3
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    im.paste(cover(name, pts, title), (4, 2))
+    sc = spine_col
+    for c in range(4):                                       # корінець, що йде назад-ліворуч
+        shift = 2 - c // 2
+        k = 0.72 + c * 0.08
+        for y in range(CH):
+            px(im, c, 3 + y - shift, (int(sc[0] * k), int(sc[1] * k), int(sc[2] * k), 255))
+    for y in (8, 9, 10, CH - 6):                              # смужки назви на корінці
+        px(im, 1, y, (230, 220, 200, 255)); px(im, 2, y, (230, 220, 200, 255))
+    mask = [[im.getpixel((x, y))[3] > 0 for x in range(W)] for y in range(H)]
+    out = im.copy()
+    for y in range(H):
+        for x in range(W):
+            if mask[y][x] and any(not (0 <= x + dx < W and 0 <= y + dy < H and mask[y + dy][x + dx])
+                                  for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), INK)
+    for y in range(2, CH + 2):                                # ребро між корінцем і обкладинкою
+        out.putpixel((4, y), (20, 16, 22, 255))
+    return out
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     woody_pop().save(os.path.join(OUT, "woody_pop.png"))
+    for name, (pts, col, title) in BOOKS.items():
+        book(name, pts, col, title).save(os.path.join(OUT, name + ".png"))
     print("ok")

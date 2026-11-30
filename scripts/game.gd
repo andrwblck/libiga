@@ -56,14 +56,24 @@ const SHOP_ORDER := ["armor", "mavic", "boots", "tyre", "wheel"]
 const GIFTS := {
 	"woody_pop": {"short": "Вуді №487", "name": "Фігурка «Вуді Вудпекер» №487 у коробці",
 		"desc": "Вінілова фігурка дятла, серія Animation. Не розпакована!", "tex": "res://assets/gifts/woody_pop.png"},
+	"book_fish": {"short": "Риба навколо нас", "name": "Книга «Риба навколо нас»",
+		"desc": "Величезна риба несе героя крізь космос.", "tex": "res://assets/gifts/book_fish.png"},
+	"book_legion": {"short": "Ми Легіон", "name": "Книга «Ми Легіон (Ми чат)» — Денніс І. Тейлор",
+		"desc": "Кораблі над планетою, а навколо чат: «МІШААА», «ОГО!!!», «ПОЛЕТІЛИ».", "tex": "res://assets/gifts/book_legion.png"},
+	"book_wof": {"short": "Гав-дзяв", "name": "Книга «Гав-дзяв — сказав Майкл»",
+		"desc": "Пухнастий рудий пес на обкладинці і сліди лапок.", "tex": "res://assets/gifts/book_wof.png"},
+	"book_misha": {"short": "Мішаленд", "name": "Книга «Мішаленд» — Марк-Уве Клінг",
+		"desc": "«Ваша необхідна посилка від…» Чоловік у костюмі з фіолетовим раком.", "tex": "res://assets/gifts/book_misha.png"},
 }
-const START_GIFTS := {"woody_pop": 1}  # що вже стоїть у шафі на початку гри
+## Що вже стоїть у шафі на початку гри. Нове сюди — з'явиться і в старих збереженнях (один раз).
+const START_GIFTS := {"woody_pop": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
 const DELIVERY_HOURS := 3.0
 const CAR_SLOTS := 20
 var bank := 0              # гривні на банці
 var orders: Array = []     # [{item, arrive}] — arrive у годинах від початку гри
 var home_items: Array = [] # отримані посилки, ще не в машині
 var gifts := {}             # подарунки в шафі: id -> кількість
+var gifts_granted: Array = []  # які стартові подарунки вже видано (щоб нові дійшли і в старі збереження)
 var car_slots: Array = []  # 20 слотів пікапа ("" — порожньо)
 
 func abs_hour() -> float:
@@ -318,7 +328,7 @@ func save_game() -> void:
 		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
 		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
 		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
-		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots, "gifts": gifts,
+		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots, "gifts": gifts, "gifts_granted": gifts_granted,
 		"delivered_total": delivered_total,
 		"world": world.save_state(),
 	}
@@ -375,7 +385,12 @@ func apply_save(data: Dictionary) -> void:
 	fish_value = int(data.get("fish_value", 0))
 	seeds = _int_dict(data.get("seeds", {}), CROPS)
 	produce = _int_dict(data.get("produce", {}), CROPS)
-	gifts = _int_dict(data.get("gifts", START_GIFTS), GIFTS)  # старі збереження теж отримують стартові подарунки
+	gifts = _int_dict(data.get("gifts", {}), GIFTS)
+	gifts_granted = Array(data.get("gifts_granted", gifts.keys()))
+	for k in START_GIFTS:  # стартові подарунки, яких ще не видавали цьому збереженню
+		if not gifts_granted.has(k):
+			gifts[k] = int(gifts.get(k, 0)) + int(START_GIFTS[k])
+			gifts_granted.append(k)
 	selected_seed = data.get("selected_seed", "radish")
 	if not CROPS.has(selected_seed):
 		selected_seed = "radish"
@@ -451,6 +466,7 @@ func reset_farm() -> void:
 	orders = []
 	home_items = []
 	gifts = START_GIFTS.duplicate()
+	gifts_granted = START_GIFTS.keys()
 	car_slots = []
 	car_slots.resize(CAR_SLOTS)
 	car_slots.fill("")

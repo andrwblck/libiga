@@ -10,7 +10,8 @@ signal closed
 
 const Menu := preload("res://scripts/menu.gd")
 
-const ITEMS := ["woody_pop", "armor", "mavic", "boots", "tyre", "wheel"]
+const ITEMS := ["woody_pop", "book_fish", "book_legion", "book_wof", "book_misha",
+	"armor", "mavic", "boots", "tyre", "wheel"]
 const PLACES := 40                 # місць на полицях (вільні — «скоро»)
 const CELL := Vector2(88, 92)      # одне місце на полиці
 const TOP := 30.0                  # шапка

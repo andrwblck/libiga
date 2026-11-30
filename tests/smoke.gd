@@ -602,6 +602,17 @@ func _ready() -> void:
 	Game.gifts = {}
 	Game.apply_save(Game.load_save())
 	assert(int(Game.gifts.get("woody_pop", 0)) == 1 and w_wr._have("woody_pop") == 1, "подарунок не зберігся")
+	for w_id in Game.START_GIFTS:  # кожен подарунок має картинку і стоїть у шафі
+		assert(w_wr._tex(w_id) != null and w_wr.ITEMS.has(w_id), "подарунок %s без картинки чи не в шафі" % w_id)
+	# старе збереження (була тільки фігурка) отримує нові книги один раз
+	Game.apply_save({"gifts": {"woody_pop": 1}})
+	assert(Game.gifts.get("book_misha", 0) == 1 and Game.gifts.get("woody_pop", 0) == 1, "нові книги не дійшли в старе збереження")
+	Game.gifts.erase("book_misha")
+	Game.save_game()
+	Game.apply_save(Game.load_save())
+	assert(not Game.gifts.has("book_misha"), "виданий подарунок повернувся сам")
+	Game.gifts = Game.START_GIFTS.duplicate()
+	Game.gifts_granted = Game.START_GIFTS.keys()
 	print("шафа: ok, прокрутка ", int(w_wr.scroll), " з ", int(w_wr.max_scroll()))
 	print("аудит: ok")
 
