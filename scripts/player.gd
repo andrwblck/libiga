@@ -128,12 +128,12 @@ func _update_sprite() -> void:
 	rod.scale.x = side
 	rod.rotation = rod_angle * side
 	rod.position = Vector2(HAND.x * side, HAND.y)
-	if pose_time > 0.0:
+	if carrying_dog:
+		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * 6) % 2] if anim_time > 0.0 else FRAME_CARRY
+	elif pose_time > 0.0:
 		sprite.frame = pose_frame
 	elif fishing != Fishing.NONE:
 		sprite.frame = FRAME_IDLE  # обидві руки на вудці, без банки
-	elif carrying_dog:
-		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * 6) % 2] if anim_time > 0.0 else FRAME_CARRY
 	elif anim_time > 0.0:
 		sprite.frame = FRAMES_WALK_JAR[int(anim_time * 6) % 2]
 	else:
@@ -172,6 +172,8 @@ func _interact() -> void:
 		if dog.visible and dog.global_position.distance_to(global_position) < 40:
 			dog.pick_up()
 			carrying_dog = dog
+			pose_time = 0.0
+			catch_icon.hide()
 			Game.show_toast("Пес на плечах! E — опустити")
 			return
 	for n in get_tree().get_nodes_in_group("npcs"):
