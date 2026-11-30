@@ -7,6 +7,8 @@ const TEX := preload("res://assets/mouse.png")
 const PRODUCE_TEX := preload("res://assets/produce.png")
 const SPEED := 72.0
 const SCARE_DIST := 70.0
+const ACCEL := 420.0     # як швидко миша набирає/змінює швидкість (плавність)
+const FLIP_SPEED := 10.0 # розвертаємо спрайт лише при явному русі вбік
 
 var hole := Vector2.ZERO
 var state := State.GO
@@ -14,6 +16,8 @@ var target := -1         # номер лунки
 var loot := ""           # що вкрала
 var timer := 0.0
 var anim := 0.0
+var vel := Vector2.ZERO
+var scared := false
 var sprite := Sprite2D.new()
 var loot_icon := Sprite2D.new()
 
@@ -75,22 +79,29 @@ func _process(delta: float) -> void:
 					Game.show_toast("Миша поцупила: %s!" % Game.CROPS[loot]["short"])
 				queue_free()
 				return
-	var dir := position.direction_to(goal) if position.distance_to(goal) > 1 else Vector2.ZERO
-	var speed := SPEED
-	# герой поруч — тікає від нього (але й далі пробує до цілі)
-	if hero and position.distance_to(hero.global_position) < SCARE_DIST:
-		var away: Vector2 = (position - hero.global_position).normalized()
-		dir = (dir * 0.4 + away).normalized()
-		speed *= 1.35
+	# герой поруч — миша кидає все і тікає в нору (з тим, що встигла вкрасти)
+	if hero and state != State.ESCAPE and position.distance_to(hero.global_position) < SCARE_DIST:
+		state = State.ESCAPE
+		scared = true
+		goal = hole
+		Game.sfx("squeak", global_position)
+	var dir := position.direction_to(goal) if position.distance_to(goal) > 2.0 else Vector2.ZERO
 	if state == State.NIBBLE:
 		dir = Vector2.ZERO
-	position += dir * speed * delta
-	if absf(dir.x) > 0.1:
-		sprite.flip_h = dir.x < 0
+	var speed := SPEED * (1.4 if scared else 1.0)
+	# плавний рух: швидкість змінюється поступово, без ривків щокадру
+	vel = vel.move_toward(dir * speed, ACCEL * delta)
+	position += vel * delta
+	if vel.x > FLIP_SPEED:
+		sprite.flip_h = false
+	elif vel.x < -FLIP_SPEED:
+		sprite.flip_h = true
 	if state == State.NIBBLE:
 		sprite.frame = 2 + int(anim * 8) % 2
-	else:
+	elif vel.length() > 5.0:
 		sprite.frame = int(anim * 12) % 2
+	else:
+		sprite.frame = 0
 
 func take_damage(_amount: int, from_dir: Vector2) -> void:
 	Game.sfx("squeak", global_position)

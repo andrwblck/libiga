@@ -225,6 +225,24 @@ func _ready() -> void:
 		steps2 += 1
 	print("миша: вкрала і втекла за ", steps2, " кадрів")
 	assert(not is_instance_valid(thief) and farm2.plots[5]["crop"] == "", "миша не вкрала")
+	# миша не має «крутитись»: рахуємо розвороти спрайта, поки герой ганяє її
+	var m3 = main.spawn_mouse(main.MOUSE_HOLES[0])
+	m3.state = m3.State.WANDER
+	m3.timer = 5.0
+	var flips := 0
+	var last_flip: bool = m3.sprite.flip_h
+	for k in 180:
+		if not is_instance_valid(m3):
+			break
+		p.global_position = m3.global_position + Vector2(cos(k * 0.05) * 60.0, sin(k * 0.05) * 60.0)
+		await get_tree().process_frame
+		if is_instance_valid(m3) and m3.sprite.flip_h != last_flip:
+			flips += 1
+			last_flip = m3.sprite.flip_h
+	print("миша: розворотів за 3 с — ", flips)
+	assert(flips <= 6, "миша смикається / крутиться")
+	if is_instance_valid(m3):
+		m3.queue_free()
 	# Бурчун дає нагороду за мишей
 	var grouch
 	for n in get_tree().get_nodes_in_group("npcs"):
