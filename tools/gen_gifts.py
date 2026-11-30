@@ -1,6 +1,7 @@
 """Подарунки для шафи (assets/gifts/*.png) — піксельні колекційні речі.
 Запуск: python3 tools/gen_gifts.py   (потрібні pillow; для книг — numpy і opencv-python-headless)
 
+knit_pillow.png — в'язана подушка з помаранчевим купальником.
 raptor.png — білий пікап зі смугами на підставці (ароматизатор); gun_man.png — фігурка в костюмі з пістолетом.
 leb1ga_pop.png — фанко-фігурка Leb1ga на підставці зі скринею і ключем.
 dog_books.png — фігурка нашого пса на стосі книжок з клешнею краба в зубах.
@@ -450,6 +451,56 @@ def gun_man():
     return outlined(im)
 
 
+def knit_pillow():
+    """В'язана сіра подушка з помаранчевою облямівкою; спереду дві в'язані «опуклості»
+    в помаранчевому в'язаному купальнику із зав'язками."""
+    W, H = 44, 32
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    GR, GR_D, GR_L, GR_DD = (180, 174, 164, 255), (152, 146, 138, 255), (206, 200, 190, 255), (118, 112, 106, 255)
+    OR, OR_D, OR_L = (242, 116, 36, 255), (200, 82, 22, 255), (255, 160, 90, 255)
+    # подушка з помаранчевою облямівкою
+    rect(im, 1, 4, 42, 30, OR)
+    rect(im, 2, 5, 41, 29, GR)
+    for y in range(6, 29, 2):                               # тиха в'язка: рядки петель
+        for x in range(3 + (y // 2) % 2, 41, 3):
+            px(im, x, y, GR_D)
+    rect(im, 2, 27, 41, 29, GR_D)
+    # дві опуклості з об'ємом: світло зліва-зверху, тінь знизу
+    for cx in (14, 29):
+        for y in range(9, 26):
+            for x in range(cx - 9, cx + 10):
+                d = ((x - cx) / 9.0) ** 2 + ((y - 17.0) / 8.0) ** 2
+                if d <= 1.0:
+                    lx, ly = (x - cx + 4) / 9.0, (y - 17.0 + 4) / 8.0
+                    col = GR_L if lx * lx + ly * ly < 0.3 else GR
+                    if d > 0.6 and (y > 16 or x > cx + 5):
+                        col = GR_DD
+                    px(im, x, y, col)
+    # чашечки — два окремі трикутники вершиною догори
+    for cx, tilt in ((14, 1), (29, -1)):
+        top, bot = 11, 19
+        for y in range(top, bot + 1):
+            half = (y - top) * 0.55
+            xc = cx + tilt * (bot - y) // 4
+            for x in range(int(round(xc - half)), int(round(xc + half)) + 1):
+                px(im, x, y, OR_D if (x + 2 * y) % 5 == 0 else OR)
+            px(im, int(round(xc + half)), y, OR_D)
+        rect(im, cx - 4 + tilt, bot, cx + 4 + tilt, bot, OR_D)
+        px(im, cx + tilt * 2 - 1, top + 3, OR_L); px(im, cx + tilt * 2 - 2, top + 5, OR_L)
+    rect(im, 19, 18, 24, 18, OR_D)                          # перемичка між чашечками
+    # зав'язки: від верхівок чашечок до середини верхнього краю
+    for i in range(7):
+        px(im, 15 + i, 11 - i if 11 - i > 3 else 4, OR_D)
+        px(im, 28 - i, 11 - i if 11 - i > 3 else 4, OR_D)
+    rect(im, 20, 1, 23, 3, OR)                              # петля, за яку тримають
+    rect(im, 21, 2, 22, 2, (0, 0, 0, 0))
+    # бічні шнурки від нижніх кутів чашечок до країв
+    for i, x in enumerate(range(3, 10)):
+        px(im, x, 21 - i // 3, OR_D)
+    for i, x in enumerate(range(40, 33, -1)):
+        px(im, x, 21 - i // 3, OR_D)
+    return outlined(im)
+
 REFS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gift_refs")
 CW, CH = 38, 48          # обкладинка в пікселях гри
 
@@ -581,6 +632,7 @@ if __name__ == "__main__":
     leb1ga_figure().save(os.path.join(OUT, "leb1ga_pop.png"))
     raptor().save(os.path.join(OUT, "raptor.png"))
     gun_man().save(os.path.join(OUT, "gun_man.png"))
+    knit_pillow().save(os.path.join(OUT, "knit_pillow.png"))
     for name, (pts, col, title) in BOOKS.items():
         book(name, pts, col, title).save(os.path.join(OUT, name + ".png"))
     print("ok")

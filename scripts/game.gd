@@ -62,6 +62,8 @@ const GIFTS := {
 		"desc": "Білий пікап з двома темно-синіми смугами. Чіпляєш у машину — і пахне.", "tex": "res://assets/gifts/raptor.png"},
 	"gun_man": {"short": "З пістолетом", "name": "Фігурка «Чоловік у костюмі з пістолетом»",
 		"desc": "Чорний костюм, водолазка, усмішка. В одній руці горнятко, в другій — пістолет.", "tex": "res://assets/gifts/gun_man.png"},
+	"knit_pillow": {"short": "Подушка", "name": "В'язана подушка «Пляжний сезон»",
+		"desc": "Сіра в'язана подушка з формами в помаранчевому в'язаному купальнику. Ручна робота!", "tex": "res://assets/gifts/knit_pillow.png"},
 	"dog_books": {"short": "Пес з клешнею", "name": "Фігурка «Наш чау-чау на книжках»",
 		"desc": "Пухнастий пес сидить на стосі книжок і гордо тримає в зубах клешню краба.", "tex": "res://assets/gifts/dog_books.png"},
 	"book_fish": {"short": "Риба навколо нас", "name": "Книга «Риба навколо нас»",
@@ -74,7 +76,7 @@ const GIFTS := {
 		"desc": "«Ваша необхідна посилка від…» Чоловік у костюмі з фіолетовим раком.", "tex": "res://assets/gifts/book_misha.png"},
 }
 ## Що вже стоїть у шафі на початку гри. Нове сюди — з'явиться і в старих збереженнях (один раз).
-const START_GIFTS := {"leb1ga_pop": 1, "raptor": 1, "gun_man": 1, "woody_pop": 1, "dog_books": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
+const START_GIFTS := {"leb1ga_pop": 1, "raptor": 1, "gun_man": 1, "knit_pillow": 1, "woody_pop": 1, "dog_books": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
 const DELIVERY_HOURS := 3.0
 const CAR_SLOTS := 20
 var bank := 0              # гривні на банці
