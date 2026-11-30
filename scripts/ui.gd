@@ -16,7 +16,7 @@ func _ready() -> void:
 	add_child(hearts)
 
 	gold_label.position = Vector2(4, 14)
-	gold_label.add_theme_font_size_override("font_size", 8)
+	gold_label.add_theme_font_size_override("font_size", 10)
 	gold_label.add_theme_color_override("font_color", Color("fbf236"))
 	gold_label.text = "Золото: 0"
 	add_child(gold_label)
@@ -27,11 +27,11 @@ func _ready() -> void:
 	style.set_border_width_all(1)
 	style.set_content_margin_all(4)
 	dialogue_panel.add_theme_stylebox_override("panel", style)
-	dialogue_panel.position = Vector2(70, 124)
-	dialogue_panel.size = Vector2(180, 50)
-	dialogue_label.add_theme_font_size_override("font_size", 8)
+	dialogue_panel.position = Vector2(105, 190)
+	dialogue_panel.size = Vector2(270, 72)
+	dialogue_label.add_theme_font_size_override("font_size", 11)
 	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.custom_minimum_size = Vector2(172, 42)
+	dialogue_label.custom_minimum_size = Vector2(262, 64)
 	dialogue_panel.add_child(dialogue_label)
 	dialogue_panel.hide()
 	add_child(dialogue_panel)

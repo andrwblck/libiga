@@ -1,9 +1,9 @@
 extends CharacterBody2D
 ## Ворог-слиз: блукає, переслідує гравця поруч, кусає при дотику.
 
-@export var speed := 30.0
+@export var speed := 50.0
 @export var max_hp := 3
-@export var sight := 70.0
+@export var sight := 130.0
 @export var gold_drop := 3
 
 var hp := max_hp
@@ -23,7 +23,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if player and global_position.distance_to(player.global_position) < sight:
 		dir = global_position.direction_to(player.global_position)
-		if global_position.distance_to(player.global_position) < 10:
+		if global_position.distance_to(player.global_position) < 20:
 			player.take_damage(1, dir)
 	else:
 		wander_timer -= delta
@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 	if Game.in_dialogue:
 		dir = Vector2.ZERO
 	velocity = dir * speed + knockback
-	knockback = knockback.move_toward(Vector2.ZERO, 500 * delta)
+	knockback = knockback.move_toward(Vector2.ZERO, 750 * delta)
 	move_and_slide()
 
 	anim += delta * 3
@@ -43,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: int, from_dir: Vector2) -> void:
 	hp -= amount
-	knockback = from_dir * 180
+	knockback = from_dir * 280
 	sprite.modulate = Color(3, 3, 3)
 	create_tween().tween_property(sprite, "modulate", Color.WHITE, 0.15)
 	if hp <= 0:
@@ -53,7 +53,7 @@ func _die() -> void:
 	var coin_scene: PackedScene = load("res://scenes/coin.tscn")
 	for i in gold_drop:
 		var coin: Node2D = coin_scene.instantiate()
-		coin.position = position + Vector2(randf_range(-6, 6), randf_range(-6, 6))
+		coin.position = position + Vector2(randf_range(-12, 12), randf_range(-12, 12))
 		get_parent().call_deferred("add_child", coin)
 	remove_from_group("enemies")
 	queue_free()

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/coin.png" id="2"]
 
 [sub_resource type="CircleShape2D" id="shape"]
-radius = 5.0
+radius = 10.0
 
 [node name="Coin" type="Area2D"]
 collision_layer = 0

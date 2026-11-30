@@ -5,6 +5,10 @@ import os, random
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets")
 T = 16
+SCALE = 2  # світ малюється в 16px і збільшується вдвічі, під героя 48px
+
+def big(img):
+    return img.resize((img.width * SCALE, img.height * SCALE), Image.NEAREST)
 
 def px(img, ox, oy, x, y, c):
     if 0 <= x < T and 0 <= y < T:
@@ -54,7 +58,7 @@ def sheet(name, shirt, hair):
     for row, f in enumerate(["down", "up", "left", "right"]):
         for fr in range(2):
             humanoid(img, fr * T, row * T, f, fr, shirt, hair)
-    img.save(os.path.join(OUT, name))
+    big(img).save(os.path.join(OUT, name))
 
 def slime():
     img = Image.new("RGBA", (T * 2, T), (0, 0, 0, 0))
@@ -69,7 +73,7 @@ def slime():
         rect(img, ox, 0, x0 + 1, 13, w - 2, 1, D)
         rect(img, ox, 0, x0 + 2, top + 1, 2, 1, L)
         px(img, ox, 0, 6, top + 4, OUTLINE); px(img, ox, 0, 9, top + 4, OUTLINE)
-    img.save(os.path.join(OUT, "slime.png"))
+    big(img).save(os.path.join(OUT, "slime.png"))
 
 def tiles():
     # 0 трава, 1 трава з квітами, 2 стежка, 3 вода, 4 дерево, 5 кам'яна стіна, 6 монета (не тайл)
@@ -96,7 +100,7 @@ def tiles():
         rect(img, T * 5, 0, 0, y, T, 1, (50, 48, 52, 255))
     for (x, y) in [(0, 1), (8, 1), (4, 9), (12, 9)]:
         rect(img, T * 5, 0, x, y, 1, 7, (50, 48, 52, 255))
-    img.save(os.path.join(OUT, "tiles.png"))
+    big(img).save(os.path.join(OUT, "tiles.png"))
 
 def coin():
     img = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
@@ -106,7 +110,7 @@ def coin():
                 img.putpixel((x, y), (251, 242, 54, 255))
     for (x, y) in [(2, 2), (3, 2), (2, 3)]:
         img.putpixel((x, y), (255, 255, 255, 255))
-    img.save(os.path.join(OUT, "coin.png"))
+    big(img).save(os.path.join(OUT, "coin.png"))
 
 def sword():
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -114,7 +118,7 @@ def sword():
         img.putpixel((3 + i, 12 - i), (203, 219, 252, 255))
     for i in range(3):
         img.putpixel((2 + i, 11 + i - 1), (143, 86, 59, 255))
-    img.save(os.path.join(OUT, "slash.png"))
+    big(img).save(os.path.join(OUT, "slash.png"))
 
 def heart():
     img = Image.new("RGBA", (16, 8), (0, 0, 0, 0))

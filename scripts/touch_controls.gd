@@ -2,12 +2,12 @@ extends Control
 ## Сенсорне керування для телефонів: джойстик (ліва половина екрана) і кнопки праворуч.
 ## На ПК без сенсорного екрана — сховано.
 
-const JOY_HOME := Vector2(44, 136)
-const JOY_RADIUS := 22.0
-const ATTACK_POS := Vector2(290, 144)
-const TALK_POS := Vector2(262, 116)
-const FULL_POS := Vector2(306, 12)
-const BTN_RADIUS := 14.0
+const JOY_HOME := Vector2(66, 204)
+const JOY_RADIUS := 33.0
+const ATTACK_POS := Vector2(435, 216)
+const TALK_POS := Vector2(393, 174)
+const FULL_POS := Vector2(459, 18)
+const BTN_RADIUS := 21.0
 
 var joy_touch := -1
 var joy_center := JOY_HOME
@@ -29,13 +29,13 @@ func _input(event: InputEvent) -> void:
 
 func _on_touch(e: InputEventScreenTouch) -> void:
 	if e.pressed:
-		if e.position.distance_to(FULL_POS) < 12:
+		if e.position.distance_to(FULL_POS) < 16:
 			_toggle_fullscreen()
 		elif e.position.distance_to(ATTACK_POS) < BTN_RADIUS + 4:
 			_press(e.index, "attack")
 		elif e.position.distance_to(TALK_POS) < BTN_RADIUS + 4:
 			_press(e.index, "interact")
-		elif e.position.x < 160 and joy_touch == -1:
+		elif e.position.x < 240 and joy_touch == -1:
 			joy_touch = e.index
 			joy_center = e.position
 			_move_knob(e.position)
@@ -90,12 +90,12 @@ func _draw() -> void:
 	var dim := Color(1, 1, 1, 0.18)
 	var bright := Color(1, 1, 1, 0.45)
 	draw_circle(joy_center, JOY_RADIUS, dim)
-	draw_circle(joy_knob, 9, bright)
+	draw_circle(joy_knob, 13, bright)
 	var held: Array = pressed.values()
 	draw_circle(ATTACK_POS, BTN_RADIUS, bright if "attack" in held else dim)
 	draw_circle(TALK_POS, BTN_RADIUS - 3, bright if "interact" in held else dim)
 	var font := get_theme_default_font()
-	draw_string(font, ATTACK_POS + Vector2(-10, 3), "БИТИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 7)
-	draw_string(font, TALK_POS + Vector2(-3, 3), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+	draw_string(font, ATTACK_POS + Vector2(-15, 4), "БИТИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	draw_string(font, TALK_POS + Vector2(-4, 4), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	# кнопка повноекранного режиму
-	draw_rect(Rect2(FULL_POS - Vector2(6, 5), Vector2(12, 10)), bright, false, 1.0)
+	draw_rect(Rect2(FULL_POS - Vector2(9, 7), Vector2(18, 14)), bright, false, 1.0)

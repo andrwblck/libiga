@@ -27,7 +27,8 @@ const MAP := [
 ]
 # символ карти -> номер тайла в assets/tiles.png
 const TILES := {".": 0, ",": 1, "#": 2, "~": 3, "T": 4, "W": 5}
-const SOLID := [3, 4, 5]  # вода, дерево, стіна — крізь них не пройти
+const SOLID := [3, 4, 5]
+const TILE := 32  # розмір тайла в пікселях  # вода, дерево, стіна — крізь них не пройти
 
 var player_scene: PackedScene = load("res://scenes/player.tscn")
 var slime_scene: PackedScene = load("res://scenes/slime.tscn")
@@ -62,23 +63,23 @@ func build_map() -> void:
 				"S": node = slime_scene.instantiate()
 				"N": node = npc_scene.instantiate()
 			if node:
-				node.position = Vector2(x * 16 + 8, y * 16 + 8)
+				node.position = Vector2(x * TILE + TILE / 2, y * TILE + TILE / 2)
 				entities.add_child(node)
 
 	# камера не виходить за краї карти
 	var cam: Camera2D = get_tree().get_first_node_in_group("player").get_node("Camera2D")
 	cam.limit_left = 0
 	cam.limit_top = 0
-	cam.limit_right = MAP[0].length() * 16
-	cam.limit_bottom = MAP.size() * 16
+	cam.limit_right = MAP[0].length() * TILE
+	cam.limit_bottom = MAP.size() * TILE
 
 func _make_tileset() -> TileSet:
 	var ts := TileSet.new()
-	ts.tile_size = Vector2i(16, 16)
+	ts.tile_size = Vector2i(TILE, TILE)
 	ts.add_physics_layer()
 	var src := TileSetAtlasSource.new()
 	src.texture = load("res://assets/tiles.png")
-	src.texture_region_size = Vector2i(16, 16)
+	src.texture_region_size = Vector2i(TILE, TILE)
 	ts.add_source(src, 0)
 	for i in 6:
 		src.create_tile(Vector2i(i, 0))
@@ -86,5 +87,5 @@ func _make_tileset() -> TileSet:
 		var td := src.get_tile_data(Vector2i(i, 0), 0)
 		td.add_collision_polygon(0)
 		td.set_collision_polygon_points(0, 0, PackedVector2Array([
-			Vector2(-8, -8), Vector2(8, -8), Vector2(8, 8), Vector2(-8, 8)]))
+			Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)]))
 	return ts

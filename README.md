@@ -33,14 +33,16 @@ https://andrwblck.github.io/libiga/
 
 ## Структура
 ```
-assets/   PNG-спрайти 16x16 (заміни на свої, зберігаючи розмір)
+assets/   PNG-спрайти (світ — тайли 32x32, герой — кадри 48x48)
 scenes/   main, player, slime, npc, coin
 scripts/  game.gd (глобальний стан), player, slime, npc, coin, ui, main
-tools/    gen_sprites.py — тайли, вороги, NPC; gen_hero.py — спрайт героя (16x24)
+tools/    gen_sprites.py — тайли, вороги, NPC; cut_reference.py — герой з референс-картинки
 ```
 
 ## Як змінювати
 - **Карта** — масив `MAP` у `scripts/main.gd`: `.` трава, `,` квіти, `#` стежка,
   `~` вода, `T` дерево, `W` стіна, `P` гравець, `N` NPC, `S` слиз.
 - **Параметри** (швидкість, HP, урон) — вибери вузол у сцені й зміни поля в Inspector.
+- **Герой** — `assets/player.png`: 6 кадрів 48x48 в рядок (стоїть, 2 кроки, 3 пози «біцепс» для атаки).
+  Перегенерувати з референсу: `python tools/cut_reference.py референс.jpg` (потрібні pillow, numpy, scipy).
 - **Графіка** — намалюй свої спрайти (наприклад в Aseprite або LibreSprite) і заміни файли в `assets/`.
