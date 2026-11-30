@@ -7,6 +7,8 @@ extends Control
 
 signal closed
 
+const Menu := preload("res://scripts/menu.gd")
+
 const ITEMS := ["armor", "mavic", "boots", "tyre", "wheel"]
 const PLACES := 40                 # місць на полицях (вільні — «скоро»)
 const CELL := Vector2(88, 92)      # одне місце на полиці
