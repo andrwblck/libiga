@@ -37,6 +37,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # сцена не «з'їдає» дотики — керування ловимо в _input
 	for id in Game.car_slots:
 		if id != "":
 			cargo.append(id)
@@ -146,18 +147,31 @@ func go_home() -> void:
 	Game.finish_drive(cargo if state == "win" else [])
 
 # ---------------------------------------------------------------- керування
-func _unhandled_input(event: InputEvent) -> void:
-	if state != "drive":
+## Ловимо в _input — раніше за інтерфейс, щоб дотики й клавіші точно доходили.
+## Клавіші: A/D або стрілки. Палець / мишка: ліва чи права половина екрана (можна тримати і вести).
+func _input(event: InputEvent) -> void:
+	if state != "drive" or Game.tutorial.is_open():
 		return
-	if event.is_action_pressed("move_left"):
+	if event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
 		lane_target = -1.0
-	elif event.is_action_pressed("move_right"):
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
 		lane_target = 1.0
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and event.pressed:
+		_steer_to(event.position.x)
+	elif event is InputEventScreenDrag:
+		_steer_to(event.position.x)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		lane_target = -1.0 if event.position.x < size.x / 2.0 else 1.0
+		_steer_to(event.position.x)
+	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		_steer_to(event.position.x)
 	elif event.is_action_pressed("pause"):
 		state = "fail"  # зійшли з маршруту — вантаж лишається в машині
 		Game.finish_drive_abort()
+
+func _steer_to(x: float) -> void:
+	lane_target = -1.0 if x < get_viewport_rect().size.x / 2.0 else 1.0
 
 # ---------------------------------------------------------------- малювання
 func _draw() -> void:

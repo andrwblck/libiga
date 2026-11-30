@@ -437,11 +437,34 @@ func _ready() -> void:
 	drive.objects.append({"kind": "mine", "d": 1.4, "x": -1.0, "hit": false})
 	await frames(40)
 	assert(drive.cargo.size() == left, "міна в іншій смузі не мала зачепити")
-	var ev2 := InputEventAction.new()
-	ev2.action = "move_left"
-	ev2.pressed = true
-	drive._unhandled_input(ev2)
-	assert(drive.lane_target == -1.0, "не перемикається смуга")
+	# керування через справжній шлях подій (як палець, мишка і клавіатура)
+	var vs: Vector2 = drive.get_viewport_rect().size
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = Vector2(vs.x * 0.2, vs.y * 0.6)
+	tap.global_position = tap.position
+	get_viewport().push_input(tap)
+	assert(drive.lane_target == -1.0, "дотик зліва не перемикає смугу")
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = Vector2(vs.x * 0.8, vs.y * 0.6)
+	get_viewport().push_input(touch)
+	assert(drive.lane_target == 1.0, "дотик справа (екран) не перемикає смугу")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_A
+	key.keycode = KEY_A
+	key.pressed = true
+	get_viewport().push_input(key)
+	assert(drive.lane_target == -1.0, "клавіша A не перемикає смугу")
+	var arrow := InputEventKey.new()
+	arrow.physical_keycode = KEY_RIGHT
+	arrow.keycode = KEY_RIGHT
+	arrow.pressed = true
+	get_viewport().push_input(arrow)
+	assert(drive.lane_target == 1.0, "стрілка вправо не перемикає смугу")
+	await frames(20)
+	assert(drive.lane_pos > 0.9, "машина не їде в обрану смугу")
 	drive.elapsed = drive.DURATION - 0.01
 	await frames(3)
 	assert(drive.state == "win", "поїздка не завершилась перемогою")
