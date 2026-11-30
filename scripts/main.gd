@@ -1,91 +1,254 @@
 extends Node2D
-## Будує світ із текстової карти. Хочеш малювати мишкою — створи TileMapLayer у редакторі
-## з тим самим TileSet і прибери build_map().
+## Будує світ: землю з тайлів, будинок з терасою, машину, ставок, дерева, стежки, NPC і ворогів.
+## Координати — у пікселях. Тайл = 32 px. Карта 80 x 50 тайлів.
 
-const MAP := [
-	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-	"WT..,....TT.........~~~~~.......,...TTTW",
-	"W....S.......,.....~~~~~~~.....S.....TTW",
-	"W..TT..............~~~~~~~...........,.W",
-	"W..TT.....,.........~~~~~.....TT.......W",
-	"W..........######...........,.TT...S...W",
-	"W....,.....#....#......................W",
-	"W..........#.N..#####################..W",
-	"W.....P....#....#.................,.#..W",
-	"W..........######..TT...............#..W",
-	"W...........#......TT....S..........#..W",
-	"W.,.........#.......................#..W",
-	"W...TT......#...,.....~~~...........#..W",
-	"W...TT......#........~~~~~....TT....#..W",
-	"W...........#.........~~~.....TT....#..W",
-	"W.....S.....#.......................#..W",
-	"W...........###########################W",
-	"W..,.....TT......................S.....W",
-	"WTT......TT...,......TTT...............W",
-	"WTTT................TTTTT.........,..TTW",
-	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+const TILE := 32
+const MAP_W := 80
+const MAP_H := 50
+
+# номери тайлів в assets/ground.png
+const T_GRASS := [0, 1, 2, 3]
+const T_FLOWERS := [4, 5]
+const T_COBBLE := [6, 7]
+const T_PAVER := 8
+const T_DIRT := 9
+
+const HOUSE_BASE := Vector2(1280, 520)    # низ стіни будинку, середина
+const POND_CENTER := Vector2(640, 1200)
+const CAR_POS := Vector2(1540, 610)
+const PLAYER_START := Vector2(1280, 660)
+const NPC_POS := Vector2(1176, 690)
+const SLIMES := [
+	Vector2(1900, 500), Vector2(2150, 720), Vector2(2300, 1000), Vector2(1850, 1200),
+	Vector2(2050, 1350), Vector2(1100, 1250), Vector2(1460, 1300), Vector2(1300, 1460), Vector2(300, 620),
 ]
-# символ карти -> номер тайла в assets/tiles.png
-const TILES := {".": 0, ",": 1, "#": 2, "~": 3, "T": 4, "W": 5}
-const SOLID := [3, 4, 5]
-const TILE := 32  # розмір тайла в пікселях  # вода, дерево, стіна — крізь них не пройти
 
 var player_scene: PackedScene = load("res://scenes/player.tscn")
 var slime_scene: PackedScene = load("res://scenes/slime.tscn")
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
 
+var rng := RandomNumberGenerator.new()
+var tiles: TileMapLayer
+var ground: Node2D     # плоскі речі на землі (тераса, ставок, квіти)
+var entities: Node2D   # усе, що сортується по висоті (Y-sort)
+var blocked: Array[Rect2] = []  # де не садити дерева
+
 func _ready() -> void:
-	randomize()
-	build_map()
-
-func build_map() -> void:
-	var layer := TileMapLayer.new()
-	layer.tile_set = _make_tileset()
-	layer.z_index = -1
-	add_child(layer)
-
-	var entities := Node2D.new()
-	entities.y_sort_enabled = true  # хто нижче на екрані — малюється поверх
+	rng.seed = 2026  # світ однаковий при кожному запуску
+	tiles = TileMapLayer.new()
+	tiles.tile_set = _make_tileset()
+	tiles.z_index = -2
+	add_child(tiles)
+	ground = Node2D.new()
+	ground.z_index = -1
+	add_child(ground)
+	entities = Node2D.new()
+	entities.y_sort_enabled = true
 	add_child(entities)
 
-	for y in MAP.size():
-		var row: String = MAP[y]
-		for x in row.length():
-			var ch := row[x]
-			var cell := Vector2i(x, y)
-			if TILES.has(ch):
-				layer.set_cell(cell, 0, Vector2i(TILES[ch], 0))
-				continue
-			layer.set_cell(cell, 0, Vector2i(0, 0))  # під персонажем — трава
-			var node: Node2D = null
-			match ch:
-				"P": node = player_scene.instantiate()
-				"S": node = slime_scene.instantiate()
-				"N": node = npc_scene.instantiate()
-			if node:
-				node.position = Vector2(x * TILE + TILE / 2, y * TILE + TILE / 2)
-				entities.add_child(node)
+	_paint_ground()
+	_build_house()
+	_build_pond()
+	_add_prop("res://assets/car.png", CAR_POS, 70, Vector2(138, 22))
+	_build_nature()
+	_build_borders()
+	_spawn_characters()
 
-	# камера не виходить за краї карти
-	var cam: Camera2D = get_tree().get_first_node_in_group("player").get_node("Camera2D")
-	cam.limit_left = 0
-	cam.limit_top = 0
-	cam.limit_right = MAP[0].length() * TILE
-	cam.limit_bottom = MAP.size() * TILE
+# ---------------------------------------------------------------- земля і стежки
+func _paint_ground() -> void:
+	for y in MAP_H:
+		for x in MAP_W:
+			var t: int = T_GRASS[rng.randi() % T_GRASS.size()]
+			if rng.randf() < 0.07:
+				t = T_FLOWERS[rng.randi() % 2]
+			_set_tile(x, y, t)
+	# під'їзд з плитки
+	_fill(Rect2i(45, 12, 7, 9), T_PAVER)
+	# бруківка: від сходів тераси вниз, головна дорога, до ставка, до під'їзду
+	_fill_path(Rect2i(39, 19, 2, 11))
+	_fill_path(Rect2i(6, 28, 70, 2))
+	_fill_path(Rect2i(27, 30, 2, 9))
+	_fill_path(Rect2i(47, 21, 2, 7))
+	# ґрунтова стежка на південь
+	_fill(Rect2i(39, 30, 2, 17), T_DIRT)
+	for r in [Rect2i(39, 19, 2, 11), Rect2i(6, 28, 70, 2), Rect2i(27, 30, 2, 9), Rect2i(47, 21, 2, 7), Rect2i(39, 30, 2, 17)]:
+		blocked.append(Rect2(Vector2(r.position) * TILE - Vector2(24, 24), Vector2(r.size) * TILE + Vector2(48, 48)))
+
+func _fill(r: Rect2i, t: int) -> void:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_set_tile(x, y, t)
+
+func _fill_path(r: Rect2i) -> void:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			_set_tile(x, y, T_COBBLE[rng.randi() % 2])
+
+func _set_tile(x: int, y: int, t: int) -> void:
+	tiles.set_cell(Vector2i(x, y), 0, Vector2i(t, 0))
 
 func _make_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)
-	ts.add_physics_layer()
 	var src := TileSetAtlasSource.new()
-	src.texture = load("res://assets/tiles.png")
+	src.texture = load("res://assets/ground.png")
 	src.texture_region_size = Vector2i(TILE, TILE)
 	ts.add_source(src, 0)
-	for i in 6:
+	for i in src.texture.get_width() / TILE:
 		src.create_tile(Vector2i(i, 0))
-	for i in SOLID:
-		var td := src.get_tile_data(Vector2i(i, 0), 0)
-		td.add_collision_polygon(0)
-		td.set_collision_polygon_points(0, 0, PackedVector2Array([
-			Vector2(-16, -16), Vector2(16, -16), Vector2(16, 16), Vector2(-16, 16)]))
 	return ts
+
+# ---------------------------------------------------------------- будинок з терасою
+func _build_house() -> void:
+	# будинок: колізія — «відбиток» стін на землі
+	_add_prop("res://assets/house.png", HOUSE_BASE, 212, Vector2(206, 110))
+	# підлога тераси (плоска, по ній можна ходити)
+	var floor_tex: Texture2D = load("res://assets/terrace_floor.png")
+	var fl := Sprite2D.new()
+	fl.texture = floor_tex
+	fl.centered = false
+	fl.position = HOUSE_BASE + Vector2(-floor_tex.get_width() / 2.0, 0)
+	ground.add_child(fl)
+	var half_w := floor_tex.get_width() / 2.0
+	# перила: спереду з проходом до сходів, і по боках
+	var rail_y := HOUSE_BASE.y + 80
+	_add_prop("res://assets/terrace_rail.png", Vector2(HOUSE_BASE.x, rail_y), 28, Vector2.ZERO)
+	_add_wall(Rect2(HOUSE_BASE.x - half_w, rail_y - 8, 118, 10))
+	_add_wall(Rect2(HOUSE_BASE.x - half_w + 170, rail_y - 8, 118, 10))
+	_add_wall(Rect2(HOUSE_BASE.x - half_w, HOUSE_BASE.y, 6, 80))
+	_add_wall(Rect2(HOUSE_BASE.x + half_w - 6, HOUSE_BASE.y, 6, 80))
+	# меблі
+	_add_prop("res://assets/terrace_furniture.png", HOUSE_BASE + Vector2(-90, 66), 72, Vector2(46, 10))
+	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(-36, 20), 30, Vector2(14, 6))
+	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(36, 20), 30, Vector2(14, 6))
+	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(118, 20), 30, Vector2(14, 6))
+	blocked.append(Rect2(HOUSE_BASE.x - 200, HOUSE_BASE.y - 260, 560, 400))
+
+# ---------------------------------------------------------------- ставок
+func _build_pond() -> void:
+	var pond: Node2D = load("res://scripts/pond.gd").new()
+	pond.position = POND_CENTER
+	ground.add_child(pond)
+	blocked.append(Rect2(POND_CENTER - Vector2(250, 170), Vector2(500, 340)))
+
+# ---------------------------------------------------------------- дерева, кущі, камені, квіти
+func _build_nature() -> void:
+	var world := Vector2(MAP_W * TILE, MAP_H * TILE)
+	# густий ліс по краях карти
+	for ring in 2:
+		var step := 52.0
+		var inset := 20.0 + ring * 46.0
+		var x := inset
+		while x < world.x - inset:
+			_tree(Vector2(x + rng.randf_range(-10, 10), inset + 30 + rng.randf_range(-8, 8)))
+			_tree(Vector2(x + rng.randf_range(-10, 10), world.y - inset + 10 + rng.randf_range(-8, 8)))
+			x += step
+		var y := inset + 60
+		while y < world.y - inset:
+			_tree(Vector2(inset + rng.randf_range(-8, 8), y + rng.randf_range(-10, 10)))
+			_tree(Vector2(world.x - inset + rng.randf_range(-8, 8), y + rng.randf_range(-10, 10)))
+			y += step
+	blocked.append(Rect2(PLAYER_START - Vector2(80, 60), Vector2(160, 120)))
+	blocked.append(Rect2(CAR_POS - Vector2(110, 90), Vector2(220, 130)))
+	# дерева і кущі всередині
+	_scatter(70, func(p): _tree(p), 40.0)
+	_scatter(45, func(p): _add_prop("res://assets/bush.png", p, 27, Vector2(30, 8)), 24.0)
+	_scatter(30, func(p): _add_prop("res://assets/rock.png", p, 19, Vector2(24, 8)), 20.0)
+	# квіти — без колізії, просто прикраса на землі
+	var fl_tex: Texture2D = load("res://assets/flowers.png")
+	for i in 160:
+		var p := Vector2(rng.randf_range(150, world.x - 150), rng.randf_range(150, world.y - 150))
+		if _is_blocked(p, 0):
+			continue
+		var s := Sprite2D.new()
+		var at := AtlasTexture.new()
+		at.atlas = fl_tex
+		at.region = Rect2(24 * (rng.randi() % 3), 0, 24, 18)
+		s.texture = at
+		s.position = p
+		ground.add_child(s)
+
+func _tree(p: Vector2) -> void:
+	var kind := rng.randi() % 3
+	if kind == 0:
+		_add_prop("res://assets/tree_pine.png", p, 105, Vector2(14, 10))
+	elif kind == 1:
+		_add_prop("res://assets/tree_oak.png", p, 97, Vector2(18, 10))
+	else:
+		_add_prop("res://assets/tree_oak2.png", p, 97, Vector2(18, 10))
+
+func _scatter(count: int, make: Callable, margin: float) -> void:
+	var world := Vector2(MAP_W * TILE, MAP_H * TILE)
+	var placed := 0
+	var tries := 0
+	while placed < count and tries < count * 30:
+		tries += 1
+		var p := Vector2(rng.randf_range(170, world.x - 170), rng.randf_range(200, world.y - 150))
+		if _is_blocked(p, margin):
+			continue
+		make.call(p)
+		blocked.append(Rect2(p - Vector2(margin, margin * 0.6), Vector2(margin * 2, margin * 1.2)))
+		placed += 1
+
+func _is_blocked(p: Vector2, margin: float) -> bool:
+	for r in blocked:
+		if r.grow(margin * 0.5).has_point(p):
+			return true
+	return false
+
+# ---------------------------------------------------------------- допоміжне
+## Об'єкт зі спрайтом, «ноги» якого (foot_y — рядок пікселів у картинці) стоять у точці pos.
+## collider — розмір прямокутника колізії біля землі (Vector2.ZERO — без колізії).
+func _add_prop(tex_path: String, pos: Vector2, foot_y: int, collider: Vector2) -> StaticBody2D:
+	var tex: Texture2D = load(tex_path)
+	var body := StaticBody2D.new()
+	body.position = pos
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.offset = Vector2(-tex.get_width() / 2.0, -foot_y)
+	body.add_child(s)
+	if collider != Vector2.ZERO:
+		var cs := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = collider
+		cs.shape = shape
+		cs.position = Vector2(0, -collider.y / 2.0)
+		body.add_child(cs)
+	entities.add_child(body)
+	return body
+
+func _add_wall(r: Rect2) -> void:
+	var body := StaticBody2D.new()
+	var cs := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = r.size
+	cs.shape = shape
+	cs.position = r.get_center()
+	body.add_child(cs)
+	add_child(body)
+
+func _build_borders() -> void:
+	var w := MAP_W * TILE
+	var h := MAP_H * TILE
+	_add_wall(Rect2(-100, -100, w + 200, 140))
+	_add_wall(Rect2(-100, h - 40, w + 200, 140))
+	_add_wall(Rect2(-100, -100, 140, h + 200))
+	_add_wall(Rect2(w - 40, -100, 140, h + 200))
+
+func _spawn_characters() -> void:
+	var player := player_scene.instantiate()
+	player.position = PLAYER_START
+	entities.add_child(player)
+	var npc := npc_scene.instantiate()
+	npc.position = NPC_POS
+	entities.add_child(npc)
+	for p in SLIMES:
+		var s := slime_scene.instantiate()
+		s.position = p
+		entities.add_child(s)
+	var cam: Camera2D = player.get_node("Camera2D")
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = MAP_W * TILE
+	cam.limit_bottom = MAP_H * TILE

@@ -95,7 +95,7 @@ func _draw() -> void:
 	draw_circle(ATTACK_POS, BTN_RADIUS, bright if "attack" in held else dim)
 	draw_circle(TALK_POS, BTN_RADIUS - 3, bright if "interact" in held else dim)
 	var font := get_theme_default_font()
-	draw_string(font, ATTACK_POS + Vector2(-15, 4), "БИТИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	draw_string(font, ATTACK_POS + Vector2(-15, 4), "КИНУТИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
 	draw_string(font, TALK_POS + Vector2(-4, 4), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	# кнопка повноекранного режиму
 	draw_rect(Rect2(FULL_POS - Vector2(9, 7), Vector2(18, 14)), bright, false, 1.0)

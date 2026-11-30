@@ -1,24 +1,35 @@
 extends StaticBody2D
-## NPC з простим квестом: перебити всіх слизнів.
+## Дід Петро: дає квест на слизнів і купує рибу.
 
-@export var npc_name := "Староста"
-@export var reward := 20
+@export var npc_name := "Дід Петро"
+@export var reward := 30
 
 var quest_done := false
+var anim := 0.0
+
+@onready var sprite: Sprite2D = $Sprite
+
+func _process(delta: float) -> void:
+	anim += delta
+	sprite.frame = int(anim * 1.5) % 2  # дихає
 
 func talk() -> void:
-	var lines: PackedStringArray
+	var lines := PackedStringArray()
+	if Game.fish_value > 0:
+		var n := Game.fish_count
+		var earned := Game.sell_fish()
+		lines.append("Ого, %d риб! Беру все за %d золота." % [n, earned])
+	elif Game.fish_count == 0 and quest_done:
+		lines.append("Будеш на ставку — неси рибу, куплю.")
 	var slimes_left := get_tree().get_nodes_in_group("enemies").size()
 	if quest_done:
-		lines = PackedStringArray(["Дякую ще раз, герою!", "Тепер у селі спокійно."])
+		lines.append("Дякую ще раз! Тепер на луках спокійно.")
 	elif slimes_left == 0:
 		quest_done = true
 		Game.add_gold(reward)
-		lines = PackedStringArray(["Ти знищив усіх слизнів!", "Ось твоя нагорода: %d золота." % reward])
+		lines.append("Ти розігнав усіх слизнів! Тримай %d золота." % reward)
 	else:
-		lines = PackedStringArray([
-			"Привіт, мандрівнику!",
-			"Слизні заполонили наші луки...",
-			"Залишилось ще %d. Прожени їх (ПРОБІЛ — атака)." % slimes_left,
-		])
+		lines.append("Здоров, сусіде! Слизні знову лізуть на луки.")
+		lines.append("Їх ще %d. Жбурляй у них баклажки (ПРОБІЛ)!" % slimes_left)
+		lines.append("А на ставку можна рибалити — підійди до води і тисни E.")
 	Game.start_dialogue(npc_name, lines)

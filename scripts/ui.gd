@@ -1,9 +1,12 @@
 extends CanvasLayer
-## Інтерфейс: серця HP, золото, вікно діалогу.
+## Інтерфейс: серця HP, золото, улов, спливаючі повідомлення, вікно діалогу.
 
 var heart_tex: Texture2D = load("res://assets/heart.png")
 var hearts := HBoxContainer.new()
 var gold_label := Label.new()
+var fish_label := Label.new()
+var toast_label := Label.new()
+var toast_tween: Tween
 var dialogue_panel := PanelContainer.new()
 var dialogue_label := Label.new()
 var lines: PackedStringArray = []
@@ -15,11 +18,21 @@ func _ready() -> void:
 	hearts.add_theme_constant_override("separation", 0)
 	add_child(hearts)
 
-	gold_label.position = Vector2(4, 14)
-	gold_label.add_theme_font_size_override("font_size", 10)
-	gold_label.add_theme_color_override("font_color", Color("fbf236"))
+	gold_label.position = Vector2(4, 16)
 	gold_label.text = "Золото: 0"
+	_style_label(gold_label, Color("fbe14a"), 11)
 	add_child(gold_label)
+	fish_label.position = Vector2(4, 31)
+	fish_label.text = "Улов: 0"
+	_style_label(fish_label, Color("a8dcf0"), 11)
+	add_child(fish_label)
+
+	toast_label.position = Vector2(40, 40)
+	toast_label.size = Vector2(400, 20)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(toast_label, Color.WHITE, 12)
+	toast_label.modulate.a = 0.0
+	add_child(toast_label)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.12, 0.2, 0.92)
@@ -40,7 +53,27 @@ func _ready() -> void:
 
 	Game.hp_changed.connect(_on_hp_changed)
 	Game.gold_changed.connect(_on_gold_changed)
+	Game.fish_changed.connect(_on_fish_changed)
+	Game.toast.connect(_on_toast)
 	Game.dialogue_started.connect(_on_dialogue_started)
+
+func _style_label(l: Label, col: Color, size: int) -> void:
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color("18141c"))
+	l.add_theme_constant_override("outline_size", 3)
+
+func _on_fish_changed(count: int, value: int) -> void:
+	fish_label.text = "Улов: %d (на %d золота)" % [count, value] if count > 0 else "Улов: 0"
+
+func _on_toast(text: String) -> void:
+	toast_label.text = text
+	if toast_tween:
+		toast_tween.kill()
+	toast_label.modulate.a = 1.0
+	toast_tween = create_tween()
+	toast_tween.tween_interval(2.2)
+	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
 
 func _on_gold_changed(v: int) -> void:
 	gold_label.text = "Золото: %d" % v
@@ -51,7 +84,7 @@ func _on_hp_changed(hp: int, max_hp: int) -> void:
 	for i in max_hp:
 		var at := AtlasTexture.new()
 		at.atlas = heart_tex
-		at.region = Rect2(0 if i < hp else 8, 0, 8, 8)
+		at.region = Rect2(0 if i < hp else 12, 0, 12, 11)
 		var r := TextureRect.new()
 		r.texture = at
 		hearts.add_child(r)
@@ -64,7 +97,7 @@ func _on_dialogue_started(who: String, new_lines: PackedStringArray) -> void:
 	dialogue_panel.show()
 
 func _show_line() -> void:
-	dialogue_label.text = "%s: %s\n[E / БИТИ — далі]" % [speaker, lines[line_index]]
+	dialogue_label.text = "%s: %s\n[E — далі]" % [speaker, lines[line_index]]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dialogue_panel.visible:
