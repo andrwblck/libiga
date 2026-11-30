@@ -20,13 +20,15 @@ const PLAYER_START := Vector2(1280, 660)
 const NPC_POS := Vector2(1176, 690)
 const DOG_POS := Vector2(1380, 700)
 const BABA_POS := Vector2(992, 690)  # Баба Галя біля хвіртки городу
-const SLIMES := [
-	Vector2(1900, 500), Vector2(2150, 720), Vector2(2300, 1000), Vector2(1850, 1200),
-	Vector2(2050, 1350), Vector2(1100, 1250), Vector2(1460, 1300), Vector2(1300, 1460), Vector2(300, 620),
-]
+# нори мишей біля городу
+const MOUSE_HOLES := [Vector2(700, 430), Vector2(1094, 520), Vector2(780, 724)]
+const MAX_MICE := 3
+const SNOWMEN := [Vector2(1100, 760), Vector2(860, 1060), Vector2(1700, 820)]
+const XMAS_TREE := Vector2(1450, 470)
 
 var player_scene: PackedScene = load("res://scenes/player.tscn")
-var slime_scene: PackedScene = load("res://scenes/slime.tscn")
+const MOUSE := preload("res://scripts/mouse.gd")
+var mouse_timer := 20.0
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
 var dog_scene: PackedScene = load("res://scenes/dog.tscn")
 var baba_scene: PackedScene = load("res://scenes/baba.tscn")
@@ -60,11 +62,13 @@ func _ready() -> void:
 	_build_borders()
 	_spawn_characters()
 	add_child(daylight)
+	_build_winter()
 	Game.playing = true
 
 # ---------------------------------------------------------------- день і ніч
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	daylight.color = sky_color(Game.hour)
+	_spawn_mice(delta)
 
 static func sky_color(h: float) -> Color:
 	var night := Color(0.42, 0.48, 0.78)
@@ -77,6 +81,56 @@ static func sky_color(h: float) -> Color:
 	if h < 20.0:
 		return Color.WHITE.lerp(evening, (h - 17.0) / 3.0)
 	return evening.lerp(night, clampf((h - 20.0) / 2.0, 0.0, 1.0))
+
+# ---------------------------------------------------------------- зима
+func _build_winter() -> void:
+	for p in SNOWMEN:
+		_add_prop("res://assets/snowman.png", p, 48, Vector2(18, 8))
+	_add_prop("res://assets/xmas_tree.png", XMAS_TREE, 105, Vector2(14, 10))
+	var hole_tex: Texture2D = load("res://assets/mouse_hole.png")
+	for h in MOUSE_HOLES:
+		var s := Sprite2D.new()
+		s.texture = hole_tex
+		s.position = h
+		ground.add_child(s)
+	# снігопад: шар над світом, під інтерфейсом
+	var layer := CanvasLayer.new()
+	layer.layer = 1
+	var flakes := CPUParticles2D.new()
+	flakes.position = Vector2(240, -12)
+	flakes.amount = 150
+	flakes.lifetime = 8.0
+	flakes.preprocess = 8.0
+	flakes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	flakes.emission_rect_extents = Vector2(300, 6)
+	flakes.direction = Vector2(-0.25, 1)
+	flakes.spread = 12.0
+	flakes.initial_velocity_min = 16.0
+	flakes.initial_velocity_max = 34.0
+	flakes.gravity = Vector2(0, 4)
+	flakes.scale_amount_min = 1.0
+	flakes.scale_amount_max = 2.0
+	flakes.color = Color(1, 1, 1, 0.85)
+	layer.add_child(flakes)
+	add_child(layer)
+
+## Миші вилазять з нір, коли на городі щось росте
+func _spawn_mice(delta: float) -> void:
+	mouse_timer -= delta
+	if mouse_timer > 0.0:
+		return
+	mouse_timer = randf_range(9.0, 16.0)
+	var farm = get_tree().get_first_node_in_group("farm")
+	if get_tree().get_nodes_in_group("mice").size() >= MAX_MICE or farm == null or farm.pick_for_mouse() < 0:
+		return
+	spawn_mouse(MOUSE_HOLES.pick_random())
+
+func spawn_mouse(hole: Vector2) -> Node2D:
+	var m = MOUSE.new()
+	m.hole = hole
+	m.position = hole
+	entities.add_child(m)
+	return m
 
 # ---------------------------------------------------------------- город
 func _build_farm() -> void:
@@ -286,10 +340,6 @@ func _spawn_characters() -> void:
 	var dog := dog_scene.instantiate()
 	dog.position = DOG_POS
 	entities.add_child(dog)
-	for p in SLIMES:
-		var s := slime_scene.instantiate()
-		s.position = p
-		entities.add_child(s)
 	var cam: Camera2D = player.get_node("Camera2D")
 	cam.limit_left = 0
 	cam.limit_top = 0

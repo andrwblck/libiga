@@ -38,7 +38,8 @@ var selected_seed := "radish"
 var water := 0
 var day := 1
 var hour := 7.0
-var playing := false  # true, коли йде гра (а не меню)
+var playing := false
+var mice_caught := 0  # true, коли йде гра (а не меню)
 
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
@@ -59,7 +60,7 @@ var sound_on := true
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
 	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw",
-	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep"]
+	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak"]
 const HEAR_DIST := 360.0  # далі цієї відстані від героя звук не чути
 
 var _streams := {}
@@ -156,6 +157,7 @@ func _setup_inputs() -> void:
 
 # ---------------------------------------------------------------- город і час
 func reset_farm() -> void:
+	mice_caught = 0
 	seeds = {"radish": 4, "cucumber": 3, "zucchini": 2, "tomato": 2}
 	produce = {}
 	selected_seed = "radish"

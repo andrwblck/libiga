@@ -226,6 +226,31 @@ func do_action(i: int) -> String:
 	_refresh(i)
 	return tool
 
+# ---------------------------------------------------------------- миші
+## Яку лунку погризти: спершу достиглі, потім будь-які з рослиною (-1 — нема чого)
+func pick_for_mouse() -> int:
+	var ripe := []
+	var any := []
+	for i in plots.size():
+		if plots[i]["crop"] != "":
+			any.append(i)
+			if is_ripe(plots[i]):
+				ripe.append(i)
+	if not ripe.is_empty():
+		return ripe.pick_random()
+	return any.pick_random() if not any.is_empty() else -1
+
+## Миша з'їдає рослину. Повертає, що вкрадено ("" — вже нічого нема)
+func steal(i: int) -> String:
+	var p: Dictionary = plots[i]
+	var crop: String = p["crop"]
+	if crop == "":
+		return ""
+	p["crop"] = ""
+	p["growth"] = 0
+	_refresh(i)
+	return crop
+
 # ---------------------------------------------------------------- новий день
 func _on_new_day(_d: int) -> void:
 	for i in plots.size():

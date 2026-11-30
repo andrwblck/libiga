@@ -28,6 +28,7 @@ var speaker := ""
 
 func _ready() -> void:
 	add_to_group("ui")
+	layer = 2  # над снігопадом
 	hearts.position = Vector2(4, 4)
 	hearts.add_theme_constant_override("separation", 0)
 	add_child(hearts)

@@ -24,20 +24,23 @@ func _ready() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
+	main.mouse_timer = 99999.0  # у тесті мишей запускаємо вручну
 	var p = get_tree().get_first_node_in_group("player")
 	assert(p != null, "немає гравця")
 
-	# 1. кидок банкою у слизня — по діагоналі, як при русі
-	var s = get_tree().get_first_node_in_group("enemies")
-	var hp_before: int = s.hp
+	# 1. кидок банкою в мишу — по діагоналі, як при русі
+	assert(get_tree().get_nodes_in_group("enemies").is_empty(), "на старті не має бути мишей (город порожній)")
+	var s = main.spawn_mouse(Vector2(1600, 1000))
+	s.set_process(false)  # стоїть на місці, щоб перевірити влучання
+	var caught0: int = Game.mice_caught
 	p.global_position = s.global_position - Vector2(60, 50)
 	p.aim = Vector2(60, 50).normalized()
 	p._start_throw()
 	assert(p.sprite.frame == p.FRAME_WINDUP or p.pose_frame == p.FRAME_WINDUP, "немає замаху")
 	await frames(40)
-	var hit: bool = not is_instance_valid(s) or s.hp < hp_before
+	var hit: bool = not is_instance_valid(s) and Game.mice_caught == caught0 + 1
 	print("кидок: влучив = ", hit)
-	assert(hit, "баклажка не влучила у слизня")
+	assert(hit, "банка не влучила в мишу")
 
 	# 2. риболовля
 	var pond = get_tree().get_first_node_in_group("water")
@@ -130,7 +133,10 @@ func _ready() -> void:
 	# 4. розмова з дідом і продаж риби
 	Game.fish_count = 2
 	Game.fish_value = 13
-	var npc = get_tree().get_first_node_in_group("npcs")
+	var npc
+	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get("npc_name") == "Бурчун":
+			npc = n
 	npc.talk()
 	assert(Game.gold >= 13 and Game.fish_value == 0, "дід не купив рибу")
 	Game.end_dialogue()
@@ -198,6 +204,36 @@ func _ready() -> void:
 	await frames(180)
 	assert(Game.day == d0 + 1 and not Game.in_dialogue, "сон не спрацював")
 	print("город: ok, день ", Game.day, ", золото ", Game.gold)
+
+	# 7. миша краде з грядки і тікає в нору
+	var farm2 = get_tree().get_first_node_in_group("farm")
+	farm2.plots[5]["tilled"] = true
+	farm2.plots[5]["crop"] = "cucumber"
+	farm2.plots[5]["growth"] = 2
+	farm2._refresh(5)
+	for i in farm2.plots.size():
+		if i != 5:
+			farm2.plots[i]["crop"] = ""
+	p.global_position = Vector2(1800, 1300)  # герой далеко — не лякає
+	var thief = main.spawn_mouse(main.MOUSE_HOLES[1])
+	assert(thief.target == 5, "миша не пішла до огірка")
+	var steps2 := 0
+	while is_instance_valid(thief) and steps2 < 900:
+		await get_tree().process_frame
+		steps2 += 1
+	print("миша: вкрала і втекла за ", steps2, " кадрів")
+	assert(not is_instance_valid(thief) and farm2.plots[5]["crop"] == "", "миша не вкрала")
+	# Бурчун дає нагороду за мишей
+	var grouch
+	for n in get_tree().get_nodes_in_group("npcs"):
+		if n.get("npc_name") == "Бурчун":
+			grouch = n
+	assert(grouch != null, "немає Бурчуна")
+	Game.mice_caught = grouch.GOAL
+	var gold0: int = Game.gold
+	grouch.talk()
+	Game.end_dialogue()
+	assert(grouch.quest_done and Game.gold == gold0 + grouch.reward, "Бурчун не дав нагороду")
 
 	# 5. пауза
 	var ui = main.get_node("UI")

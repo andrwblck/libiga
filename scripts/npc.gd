@@ -1,8 +1,10 @@
 extends StaticBody2D
-## Дід Петро: дає квест на слизнів і купує рибу.
+## Бурчун — зелений кошлатий буркотун. Ненавидить зиму, свята і мишей.
+## Купує рибу і дає квест: прогнати мишей з городу.
 
-@export var npc_name := "Дід Петро"
-@export var reward := 30
+@export var npc_name := "Бурчун"
+@export var reward := 40
+const GOAL := 6
 
 var quest_done := false
 var anim := 0.0
@@ -11,7 +13,7 @@ var anim := 0.0
 
 func _process(delta: float) -> void:
 	anim += delta
-	sprite.frame = int(anim * 1.5) % 2  # дихає
+	sprite.frame = int(anim * 1.5) % 2  # бурчить і переминається
 
 func talk() -> void:
 	var lines := PackedStringArray()
@@ -19,20 +21,18 @@ func talk() -> void:
 		var n := Game.fish_count
 		var earned := Game.sell_fish()
 		Game.sfx("coin")
-		lines.append("Ого, %d риб! Беру все за %d золота." % [n, earned])
-	elif Game.fish_count == 0 and quest_done:
-		lines.append("Будеш на ставку — неси рибу, куплю.")
-	var slimes_left := get_tree().get_nodes_in_group("enemies").size()
+		lines.append("Хм. %d риб. Гаразд, %d золота. І не кажи нікому, що я добрий." % [n, earned])
 	if quest_done:
-		lines.append("Дякую ще раз! Тепер на луках спокійно.")
-	elif slimes_left == 0:
+		lines.append("Мишей нема, свята нема — ідеально. Йди собі.")
+		lines.append("І гірлянду свою вимкни. Блимає.")
+	elif Game.mice_caught >= GOAL:
 		quest_done = true
 		Game.add_gold(reward)
 		Game.sfx("quest")
-		lines.append("Ти розігнав усіх слизнів! Тримай %d золота." % reward)
+		lines.append("Ти прогнав %d мишей? Тримай %d золота. Не звикай." % [Game.mice_caught, reward])
 	else:
-		lines.append("Здоров, сусіде! Слизні знову лізуть на луки.")
-		lines.append("Їх ще %d. Жбурляй у них баклажки (ПРОБІЛ)!" % slimes_left)
-		lines.append("А на ставку можна рибалити — підійди до води і тисни E.")
-		lines.append("І пригляди за своїм чау-чау — підійди і E, посадиш на плечі.")
+		lines.append("Ненавиджу зиму. І свята. І гірлянду на твоїй хаті.")
+		lines.append("Але мишей ненавиджу найбільше — гризуть твої огірки, а хрумтять мені під вухом.")
+		lines.append("Прожени %d мишей банками з городу. Поки що: %d." % [GOAL, Game.mice_caught])
+		lines.append("Рибу з ополонки неси — куплю. Неохоче.")
 	Game.start_dialogue(npc_name, lines)
