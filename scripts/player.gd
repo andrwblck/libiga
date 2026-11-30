@@ -217,7 +217,7 @@ func _interact() -> void:
 	if door and door.global_position.distance_to(global_position) < 30:
 		var ui = get_tree().get_first_node_in_group("ui")
 		if ui:
-			ui.sleep()
+			ui.house_menu()
 		return
 	var farm = get_tree().get_first_node_in_group("farm")
 	if farm:

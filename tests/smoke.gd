@@ -305,6 +305,57 @@ func _ready() -> void:
 	await frames(2)
 	print("збереження: ok")
 
+	# 9. хата і стрім
+	var ui9 = main.get_node("UI")
+	ui9.house_menu()
+	assert(ui9.house_panel.visible and Game.in_dialogue, "меню хати не відкрилось")
+	ui9.close_house_menu()
+	await frames(2)
+	var stream = load("res://scenes/stream.tscn").instantiate()
+	add_child(stream)
+	await frames(3)
+	stream.spawn_timer = 99999.0
+	stream.donate_timer = 99999.0
+	var g9: int = Game.gold
+	Game.reputation = 50
+	var good = stream.spawn_message(true)
+	stream.judge(good, true)
+	assert(Game.gold == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав монет")
+	var bad = stream.spawn_message(false)
+	stream.judge(bad, true)
+	assert(Game.reputation == 51 - stream.WRONG_REP and stream.combo == 0, "лайк токсика мав зняти репутацію")
+	# перетягування мишкою/пальцем: токсичний коментар — на БАН
+	var toxic = stream.spawn_message(false)
+	await frames(30)
+	var start: Vector2 = toxic["pos"] + Vector2(20, 10)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = start
+	stream._input(ev)
+	assert(stream.dragging == toxic, "коментар не береться")
+	var mv := InputEventMouseMotion.new()
+	mv.position = stream.ban_center() + Vector2(-55, -2)  # центр коментаря точно над кнопкою
+	stream._input(mv)
+	var rel := InputEventMouseButton.new()
+	rel.button_index = MOUSE_BUTTON_LEFT
+	rel.pressed = false
+	rel.position = mv.position
+	var g10: int = Game.gold
+	stream._input(rel)
+	assert(Game.gold == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
+	# пропущений токсик
+	var rep0: int = Game.reputation
+	var missed = stream.spawn_message(false)
+	missed["age"] = 999.0
+	await frames(2)
+	assert(Game.reputation == rep0 - stream.MISSED_TOXIC_REP, "пропущений токсик без штрафу")
+	Game.store_stream_result()
+	assert(int(Game.load_save().get("reputation", -1)) == Game.reputation, "репутація не збереглась")
+	stream.queue_free()
+	await frames(2)
+	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
+
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()

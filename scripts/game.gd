@@ -39,7 +39,8 @@ var water := 0
 var day := 1
 var hour := 7.0
 var playing := false
-var mice_caught := 0  # true, коли йде гра (а не меню)
+var mice_caught := 0
+var reputation := 50   # репутація стрімера (0..100)  # true, коли йде гра (а не меню)
 
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
@@ -172,13 +173,38 @@ func save_game() -> void:
 		"version": SAVE_VERSION,
 		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
 		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
-		"day": day, "hour": hour, "mice_caught": mice_caught,
+		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
 		"world": world.save_state(),
 	}
+	_write_save(data)
+
+func _write_save(data: Dictionary) -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
 		f.close()
+
+# ---------------------------------------------------------------- стрім
+## У хаті: зберігаємо світ і переходимо в сцену стріму
+func start_stream() -> void:
+	save_game()
+	playing = false
+	in_dialogue = false
+	get_tree().change_scene_to_file("res://scenes/stream.tscn")
+
+## Записує результат стріму в збереження (гроші, репутація, +2 години)
+func store_stream_result() -> void:
+	hour = minf(hour + 2.0, 23.5)
+	var data := load_save()
+	data["version"] = SAVE_VERSION
+	data["gold"] = gold
+	data["reputation"] = reputation
+	data["hour"] = hour
+	_write_save(data)
+
+func end_stream(_earned: int) -> void:
+	store_stream_result()
+	continue_game()
 
 func load_save() -> Dictionary:
 	if not has_save():
@@ -206,6 +232,7 @@ func apply_save(data: Dictionary) -> void:
 	day = int(data.get("day", 1))
 	hour = float(data.get("hour", 7.0))
 	mice_caught = int(data.get("mice_caught", 0))
+	reputation = int(data.get("reputation", 50))
 	pending_world = data.get("world", {})
 	in_dialogue = false
 
@@ -254,6 +281,7 @@ func _setup_inputs() -> void:
 # ---------------------------------------------------------------- город і час
 func reset_farm() -> void:
 	mice_caught = 0
+	reputation = 50
 	seeds = {"radish": 4, "cucumber": 3, "zucchini": 2, "tomato": 2}
 	produce = {}
 	selected_seed = "radish"

@@ -17,6 +17,7 @@ var shop_info := Label.new()
 var fade := ColorRect.new()
 const SEEDS_TEX := preload("res://assets/seeds.png")
 const PRODUCE_TEX := preload("res://assets/produce.png")
+var house_panel := PanelContainer.new()
 var pause_panel := PanelContainer.new()
 var pause_sound: Button
 var pause_music: Button
@@ -57,6 +58,7 @@ func _ready() -> void:
 	_style_label(water_label, Color("8fd0ff"), 10)
 	add_child(water_label)
 	_build_shop()
+	_build_house_menu()
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
 	fade.size = Vector2(480, 270)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,6 +237,45 @@ func shop_sell() -> void:
 		Game.show_toast("Баба Галя купила урожай за %d золота. «Ой, які гарні!»" % earned)
 	_fill_shop()
 
+# ---------------------------------------------------------------- хата: стрім або сон
+func _build_house_menu() -> void:
+	house_panel.add_theme_stylebox_override("panel", Menu.panel_style())
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	var t := Label.new()
+	t.text = "Вдома"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Menu._style(t, 14, Color("fbe14a"))
+	v.add_child(t)
+	_pause_button(v, "Стрімити (+гроші)", _on_house_stream)
+	_pause_button(v, "Спати", _on_house_sleep)
+	_pause_button(v, "Назад", close_house_menu)
+	house_panel.add_child(v)
+	house_panel.hide()
+	add_child(house_panel)
+
+func house_menu() -> void:
+	var s := get_viewport().get_visible_rect().size
+	house_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 70)
+	house_panel.show()
+	Game.in_dialogue = true
+	Game.sfx("click")
+	house_panel.get_child(0).get_child(1).grab_focus()
+
+func close_house_menu() -> void:
+	house_panel.hide()
+	Game.call_deferred("end_dialogue")
+
+func _on_house_stream() -> void:
+	house_panel.hide()
+	Game.sfx("click")
+	Game.start_stream()
+
+func _on_house_sleep() -> void:
+	house_panel.hide()
+	Game.in_dialogue = false
+	sleep()
+
 # ---------------------------------------------------------------- сон
 func sleep() -> void:
 	if Game.hour < 18.0 and Game.day > 0:
@@ -325,6 +366,10 @@ func _show_line() -> void:
 	dialogue_label.text = "%s: %s\n[E — далі]" % [speaker, lines[line_index]]
 
 func _unhandled_input(event: InputEvent) -> void:
+	if house_panel.visible and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		close_house_menu()
+		return
 	if shop.visible and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close_shop()
