@@ -311,30 +311,23 @@ func _ready() -> void:
 	assert(ui9.house_panel.visible and Game.in_dialogue, "меню хати не відкрилось")
 	ui9.close_house_menu()
 	await frames(2)
-	printerr("стрім: створюю сцену")
 	var stream = load("res://scenes/stream.tscn").instantiate()
-	printerr("стрім: додаю в дерево")
 	add_child(stream)
-	printerr("стрім: чекаю кадри")
 	await frames(3)
-	printerr("стрім: сцена живе, чат ", stream.chat_rect(), " лайк ", stream.like_center(), " бан ", stream.ban_center())
+	print("стрім: сцена живе, чат ", stream.chat_rect(), " лайк ", stream.like_center(), " бан ", stream.ban_center())
 	stream.spawn_timer = 99999.0
 	stream.donate_timer = 99999.0
 	var g9: int = Game.gold
 	Game.reputation = 50
 	var good = stream.spawn_message(true)
-	printerr("стрім: коментар є")
 	stream.judge(good, true)
 	assert(Game.gold == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав монет")
 	var bad = stream.spawn_message(false)
 	stream.judge(bad, true)
 	assert(Game.reputation == 51 - stream.WRONG_REP and stream.combo == 0, "лайк токсика мав зняти репутацію")
-	printerr("стрім: лайк/бан ok")
 	# перетягування мишкою/пальцем: токсичний коментар — на БАН
 	var toxic = stream.spawn_message(false)
-	printerr("стрім: токсик створено")
 	await frames(30)
-	printerr("стрім: токсик у чаті ", toxic["pos"])
 	var start: Vector2 = toxic["pos"] + Vector2(20, 10)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
@@ -342,11 +335,9 @@ func _ready() -> void:
 	ev.position = start
 	stream._input(ev)
 	assert(stream.dragging == toxic, "коментар не береться")
-	printerr("стрім: взяв коментар")
 	var mv := InputEventMouseMotion.new()
 	mv.position = stream.ban_center() + Vector2(20, 10) - Vector2(stream.msg_w(), stream.MSG_H) / 2.0  # центр коментаря над кнопкою
 	stream._input(mv)
-	printerr("стрім: тягну")
 	await frames(2)
 	var rel := InputEventMouseButton.new()
 	rel.button_index = MOUSE_BUTTON_LEFT
@@ -354,34 +345,27 @@ func _ready() -> void:
 	rel.position = mv.position
 	var g10: int = Game.gold
 	stream._input(rel)
-	printerr("стрім: відпустив")
 	assert(Game.gold == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
 	# пропущений токсик
 	await frames(2)
-	printerr("стрім: після перетягування")
 	var rep0: int = Game.reputation
 	var missed = stream.spawn_message(false)
 	missed["age"] = 999.0
 	await frames(2)
 	assert(Game.reputation == rep0 - stream.MISSED_TOXIC_REP, "пропущений токсик без штрафу")
-	printerr("стрім: пропущений токсик ok")
 	Game.store_stream_result()
-	printerr("стрім: результат записано")
 	assert(int(Game.load_save().get("reputation", -1)) == Game.reputation, "репутація не збереглась")
-	stream.queue_free()
-	printerr("стрім: звільняю сцену")
-	await frames(2)
-	printerr("стрім: сцену звільнено")
-	# стрімер — персонаж: реагує головою
-	printerr("стрім: перевірив сейв")
+	# стрімер — персонаж: реагує головою (перевіряємо ДО видалення сцени)
 	stream._react_bad()
-	printerr("стрім: реакція")
 	await frames(4)
-	printerr("стрім: кадри після реакції")
 	assert(absf(stream.shake_rot) > 0.01, "стрімер не реагує на помилку")
-	printerr("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
+	stream._react_good()
+	await frames(4)
+	assert(stream.nod > 0.0, "стрімер не киває")
+	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
+	stream.queue_free()
+	await frames(2)
 
-	printerr("пауза: старт")
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()
@@ -389,6 +373,5 @@ func _ready() -> void:
 	ui.toggle_pause()
 	assert(not get_tree().paused, "пауза не вимикається")
 	Game.sfx("bark", p.global_position)
-	printerr("перед SMOKE OK")
 	print("SMOKE OK")
 	get_tree().quit()
