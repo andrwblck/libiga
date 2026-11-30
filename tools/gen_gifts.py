@@ -1,6 +1,7 @@
 """Подарунки для шафи (assets/gifts/*.png) — піксельні колекційні речі.
 Запуск: python3 tools/gen_gifts.py   (потрібні pillow; для книг — numpy і opencv-python-headless)
 
+raptor.png — білий пікап зі смугами на підставці (ароматизатор); gun_man.png — фігурка в костюмі з пістолетом.
 leb1ga_pop.png — фанко-фігурка Leb1ga на підставці зі скринею і ключем.
 dog_books.png — фігурка нашого пса на стосі книжок з клешнею краба в зубах.
 book_*.png — книги: обкладинка вирізається з фото (tools/gift_refs/*.jpg, кути задані в BOOKS),
@@ -336,6 +337,119 @@ def leb1ga_figure():
     return out
 
 
+def outlined(im):
+    """Темний контур по краю силуету (як у всіх спрайтах гри)."""
+    W, H = im.size
+    mask = [[im.getpixel((x, y))[3] > 0 for x in range(W)] for y in range(H)]
+    out = im.copy()
+    for y in range(H):
+        for x in range(W):
+            if not mask[y][x] and any(0 <= x + a < W and 0 <= y + b < H and mask[y + b][x + a]
+                                      for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), INK)
+    return out
+
+
+def raptor():
+    """Білий пікап-раптор з двома темно-синіми смугами на підставці (ароматизатор у машину):
+    бачимо бік і перед (3/4), смуги йдуть по даху й капоту і спускаються на бампер."""
+    W, H = 50, 36
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    WH, SH, SH2 = (238, 240, 244, 255), (200, 204, 214, 255), (160, 164, 178, 255)
+    NAVY, GL, GLL = (34, 38, 104, 255), (26, 26, 36, 255), (72, 82, 116, 255)
+    TY, RIM = (22, 22, 24, 255), (176, 178, 186, 255)
+    # підставка з кліпсою
+    rect(im, 9, 32, 42, 35, (30, 30, 34, 255))
+    rect(im, 10, 31, 41, 31, (66, 66, 72, 255))
+    rect(im, 23, 27, 27, 30, (196, 198, 206, 255))
+    for y in (28, 30):
+        rect(im, 23, y, 27, y, (120, 122, 130, 255))
+    # колеса (за кузовом)
+    for cx, cy, r in ((9, 24, 4.6), (28, 25, 4.8), (44, 25, 4.0)):
+        ellipse(im, cx, cy, r, r, TY)
+        ellipse(im, cx, cy, r * 0.45, r * 0.45, RIM)
+    # кузов: бік (кузов + кабіна)
+    rect(im, 2, 13, 20, 22, WH)                 # борт кузова
+    rect(im, 2, 11, 20, 12, SH2)                # край кузова, видно дно
+    rect(im, 3, 12, 19, 12, (96, 98, 108, 255))
+    rect(im, 20, 6, 32, 22, WH)                 # кабіна
+    rect(im, 22, 8, 31, 13, GL)                 # бокове вікно
+    rect(im, 26, 8, 26, 13, WH)                 # стійка між вікнами
+    px(im, 23, 9, GLL); px(im, 24, 9, GLL); px(im, 28, 9, GLL)
+    rect(im, 21, 4, 33, 5, WH)                  # дах
+    rect(im, 21, 4, 33, 4, NAVY); rect(im, 21, 5, 33, 5, SH)
+    for y in range(6, 11):                      # лобове скло, похиле до капота
+        rect(im, 33, y, 33 + (y - 6) + 1, y, GL)
+    px(im, 34, 8, GLL); px(im, 35, 9, GLL)
+    for x in (9, 28):                           # чорні арки над колесами
+        rect(im, x - 5, 19, x + 5, 19, (40, 40, 46, 255))
+    rect(im, 33, 11, 44, 13, WH)                # капот
+    rect(im, 33, 11, 44, 11, NAVY); rect(im, 33, 13, 44, 13, NAVY)
+    # перед: решітка, фари, смуги вниз на бампер
+    rect(im, 39, 14, 48, 22, WH)
+    rect(im, 40, 16, 47, 19, GL)
+    rect(im, 41, 17, 46, 17, (232, 122, 40, 255))  # оранжевий напис на решітці
+    rect(im, 39, 14, 40, 15, (252, 244, 206, 255)); rect(im, 47, 14, 48, 15, (252, 244, 206, 255))
+    for x in (42, 45):
+        rect(im, x, 14, x, 15, NAVY); rect(im, x, 20, x, 22, NAVY)
+    rect(im, 39, 14, 39, 22, SH)                # ребро між боком і передом
+    # тіні й нижня окантовка
+    rect(im, 2, 21, 38, 22, SH)
+    rect(im, 2, 18, 38, 18, SH)                 # лінія дверей / борту
+    rect(im, 20, 14, 20, 21, SH)
+    rect(im, 39, 22, 48, 22, (40, 40, 46, 255)) # бампер
+    for cx, cy, r in ((9, 24, 4.6), (28, 25, 4.8)):   # передні половинки коліс поверх кузова
+        for y in range(int(cy), int(cy + r) + 1):
+            for x in range(int(cx - r), int(cx + r) + 1):
+                if ((x - cx) ** 2 + (y - cy) ** 2) <= r * r:
+                    px(im, x, y, TY if ((x - cx) ** 2 + (y - cy) ** 2) > (r * 0.45) ** 2 else RIM)
+    return outlined(im)
+
+
+def gun_man():
+    """3D-фігурка: чоловік у чорному костюмі й водолазці, з усмішкою, в одній руці горнятко,
+    у другій — піднятий пістолет."""
+    W, H = 30, 58
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    SKIN, SKIN_D = (226, 186, 166, 255), (186, 144, 126, 255)
+    SUIT, SUIT_L, SUIT_D = (54, 56, 62, 255), (80, 82, 90, 255), (34, 36, 40, 255)
+    # голова
+    ellipse(im, 14, 7.5, 4.6, 5.6, SKIN)
+    rect(im, 10, 2, 18, 4, (40, 32, 30, 255)); rect(im, 9, 4, 10, 6, (40, 32, 30, 255))
+    rect(im, 18, 4, 19, 5, (40, 32, 30, 255)); px(im, 12, 2, (70, 58, 52, 255))
+    px(im, 12, 7, (40, 30, 30, 255)); px(im, 16, 7, (40, 30, 30, 255))
+    rect(im, 13, 10, 15, 10, (160, 96, 86, 255)); px(im, 12, 9, (160, 96, 86, 255)); px(im, 16, 9, (160, 96, 86, 255))  # усмішка
+    px(im, 11, 8, (236, 170, 160, 255)); px(im, 17, 8, (236, 170, 160, 255))
+    rect(im, 10, 11, 18, 12, SKIN_D)
+    # водолазка і піджак
+    rect(im, 12, 13, 16, 15, (24, 24, 28, 255))
+    rect(im, 8, 15, 20, 33, SUIT)
+    rect(im, 12, 15, 16, 26, (24, 24, 28, 255))           # водолазка у вирізі
+    for i in range(6):
+        px(im, 11 + i // 3, 16 + i, SUIT_L); px(im, 17 - i // 3, 16 + i, SUIT_L)  # лацкани
+    px(im, 14, 27, SUIT_L); px(im, 14, 30, SUIT_L)        # ґудзики
+    rect(im, 8, 33, 20, 33, SUIT_D)
+    # рука з горнятком (ліворуч, зігнута)
+    rect(im, 5, 16, 8, 26, SUIT); rect(im, 5, 16, 5, 26, SUIT_D)
+    rect(im, 3, 25, 8, 27, SUIT)
+    rect(im, 1, 26, 4, 28, SKIN)
+    rect(im, 0, 23, 4, 25, (150, 196, 226, 255)); rect(im, 0, 23, 4, 23, (210, 232, 246, 255))  # горнятко
+    # рука з пістолетом (праворуч, піднята)
+    rect(im, 20, 16, 23, 22, SUIT)
+    rect(im, 22, 10, 25, 17, SUIT); rect(im, 25, 10, 25, 17, SUIT_D)
+    rect(im, 22, 7, 25, 9, SKIN)
+    rect(im, 23, 0, 25, 7, (22, 22, 26, 255))              # ствол угору
+    rect(im, 25, 4, 27, 7, (22, 22, 26, 255))              # руків'я
+    px(im, 24, 1, (90, 90, 100, 255))
+    # штани й черевики
+    rect(im, 9, 34, 19, 52, SUIT_D)
+    rect(im, 14, 40, 14, 52, (18, 18, 22, 255))
+    rect(im, 10, 34, 10, 52, SUIT)
+    rect(im, 7, 53, 13, 55, (100, 58, 40, 255)); rect(im, 15, 53, 21, 55, (100, 58, 40, 255))
+    rect(im, 7, 53, 9, 53, (140, 90, 64, 255)); rect(im, 15, 53, 17, 53, (140, 90, 64, 255))
+    return outlined(im)
+
+
 REFS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gift_refs")
 CW, CH = 38, 48          # обкладинка в пікселях гри
 
@@ -465,6 +579,8 @@ if __name__ == "__main__":
     woody_pop().save(os.path.join(OUT, "woody_pop.png"))
     dog_on_books().save(os.path.join(OUT, "dog_books.png"))
     leb1ga_figure().save(os.path.join(OUT, "leb1ga_pop.png"))
+    raptor().save(os.path.join(OUT, "raptor.png"))
+    gun_man().save(os.path.join(OUT, "gun_man.png"))
     for name, (pts, col, title) in BOOKS.items():
         book(name, pts, col, title).save(os.path.join(OUT, name + ".png"))
     print("ok")
