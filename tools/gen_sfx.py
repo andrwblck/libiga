@@ -135,6 +135,21 @@ def sfx():
     rumble *= 0.75 + 0.25 * np.sin(2 * np.pi * 12 * t_)          # такт поршнів
     rumble += np.repeat(rng.uniform(-1, 1, int(RATE / 4) + 1), 4)[:len(t_)] * 0.12
     save("engine", rumble, 0.32)
+    # кроки: по 3 варіанти, щоб не звучало як кулемет
+    def smooth(x, k):
+        return np.convolve(x, np.ones(k) / k, mode="same")
+    for i in range(3):
+        n = noise(0.13, 1)
+        crunch = smooth(n, 3 + i) * 1.4                         # хрумкий сніг: глухий шум…
+        for _ in range(9):                                       # …з тріском окремих сніжинок
+            p0 = rng.integers(0, len(crunch) - 40)
+            crunch[p0:p0 + 30] += env(noise(30 / RATE, 1), 0.0005, 2.5)[:30] * 0.7
+        save(f"step_snow{i + 1}", env(crunch, 0.006, 1.6), 0.22)
+        tap = env(noise(0.05, 1), 0.0008, 3.0) * 0.8 + env(square(170 + i * 25, 0.05, 0.5), 0.0008, 3.5) * 0.25
+        save(f"step_stone{i + 1}", tap, 0.2)                     # бруківка: короткий твердий стук
+    for i in range(2):
+        knock = env(triangle(130 + i * 20, 0.08), 0.001, 2.5) * 0.9 + env(smooth(noise(0.08, 1), 4), 0.001, 3) * 0.4
+        save(f"step_wood{i + 1}", knock, 0.25)                   # тераса: глухе дерево
     save("click", note(hz("C6"), 0.04, duty=0.25, decay=2), 0.3)
     save("talk", note(hz("G5"), 0.035, duty=0.5, decay=2), 0.22)
     save("quest", cat(*[note(hz(n), 0.1, duty=0.5, decay=0.5) for n in ["G4", "C5", "E5", "G5", "E5"]], note(hz("C6"), 0.45, duty=0.5, decay=1.2)), 0.38)

@@ -115,6 +115,17 @@ func load_state(w: Dictionary) -> void:
 	Game.gold_changed.emit(Game.gold)
 	Game.fish_changed.emit(Game.fish_count, Game.fish_value)
 
+# ---------------------------------------------------------------- поверхня під ногами (для звуку кроків)
+func surface_at(pos: Vector2) -> String:
+	var terrace := Rect2(HOUSE_BASE.x - 144, HOUSE_BASE.y, 288, 80)
+	if terrace.has_point(pos):
+		return "wood"
+	var cell := Vector2i(floori(pos.x / TILE), floori(pos.y / TILE))
+	var t := tiles.get_cell_atlas_coords(cell).x
+	if t in T_COBBLE or t == T_PAVER:
+		return "stone"
+	return "snow"
+
 # ---------------------------------------------------------------- день і ніч
 # ---------------------------------------------------------------- доставка посилок
 const PARCEL_SPOT := Vector2(1280, 628)   # перед сходами тераси

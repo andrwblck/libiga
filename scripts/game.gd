@@ -176,7 +176,8 @@ var music_on := true   # тільки музика
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
 	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw",
-	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak", "boom"]
+	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak", "boom",
+	"step_snow1", "step_snow2", "step_snow3", "step_stone1", "step_stone2", "step_stone3", "step_wood1", "step_wood2"]
 const HEAR_DIST := 360.0  # далі цієї відстані від героя звук не чути
 
 var _streams := {}
@@ -218,7 +219,7 @@ func _exit_tree() -> void:
 ## Програти звук. at — де він лунає у світі (тихіше, якщо далеко від героя).
 ## Звук вмикається/вимикається прапорцями, а не шинами: у браузері Godot 4.3 грає звуки
 ## «семплами», і зміни шин під час гри там ненадійні (через це звук зникав).
-func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
+func sfx(sound: String, at: Vector2 = Vector2.INF, extra_db := 0.0) -> void:
 	if not audio_enabled or not sound_on or not _streams.has(sound):
 		return
 	var vol := 0.0
@@ -232,7 +233,7 @@ func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:
 	var p := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	p.stream = _streams[sound]
-	p.volume_db = vol
+	p.volume_db = vol + extra_db
 	p.play()
 
 func play_music() -> void:

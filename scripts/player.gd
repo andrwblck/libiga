@@ -64,7 +64,10 @@ var tool := Node2D.new()      # інструмент у руці (сапа, лі
 var tool_sprite := Sprite2D.new()
 var tool_angle := 0.0
 var tool_time := 0.0          # поки > 0 — герой працює і стоїть на місці
-var rod_angle := 0.0  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
+var rod_angle := 0.0
+var last_step := -1        # кадр циклу ходьби, на якому вже був звук кроку
+var steps_played := 0      # для автотесту
+var last_surface := ""  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -124,6 +127,7 @@ func _physics_process(delta: float) -> void:
 	if throw_queued and pose_time <= 0.0:
 		_release_jar()
 	_update_sprite()
+	_footsteps()
 	_update_fishing(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -148,6 +152,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start_throw()
 	elif talk:
 		_interact()
+
+## Звук кроку — коли нога торкається землі (кадри 0 і 3 з 6 у циклі ходьби), залежно від поверхні
+func _footsteps() -> void:
+	if anim_time <= 0.0:
+		last_step = -1
+		return
+	var fps := WALK_FPS * (0.8 if carrying_dog else 1.0)
+	var k := int(anim_time * fps) % 6
+	if k == last_step:
+		return
+	last_step = k
+	if k != 0 and k != 3:
+		return
+	var world = get_tree().get_first_node_in_group("world")
+	last_surface = world.surface_at(global_position) if world else "snow"
+	var n := 2 if last_surface == "wood" else 3
+	Game.sfx("step_%s%d" % [last_surface, randi() % n + 1], Vector2.INF, -4.0)
+	steps_played += 1
 
 func _update_sprite() -> void:
 	var side := -1.0 if sprite.flip_h else 1.0

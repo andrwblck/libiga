@@ -142,7 +142,12 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		seen[p.sprite.frame] = true
 	Input.action_release("move_left")
-	print("кадри ходьби: ", seen.keys())
+	print("кадри ходьби: ", seen.keys(), ", кроків: ", p.steps_played, " (", p.last_surface, ")")
+	assert(p.steps_played >= 2, "немає звуку кроків")
+	# поверхні: бруківка, тераса, сніг
+	assert(main.surface_at(Vector2(39 * 32 + 16, 24 * 32)) == "stone", "бруківка не визначається")
+	assert(main.surface_at(main.HOUSE_BASE + Vector2(0, 40)) == "wood", "тераса не визначається")
+	assert(main.surface_at(Vector2(200, 1400)) == "snow", "сніг не визначається")
 	assert(seen.size() >= 4, "ноги не рухаються")
 	p._interact()  # знову взяти пса, щоб далі перевірити опускання
 	if p.carrying_dog == null:
