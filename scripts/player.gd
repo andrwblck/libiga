@@ -6,15 +6,17 @@ extends CharacterBody2D
 @export var throw_cooldown := 0.5
 
 # кадри в assets/player.png — усі дивляться ПРАВОРУЧ, вліво дзеркалимо
+# (див. tools/hero_actions.py)
 const FRAME_IDLE := 0
-const FRAMES_WALK := [1, 2]
-const FRAMES_FLEX := [3, 4, 5]
-const FRAME_IDLE_JAR := 6
-const FRAMES_WALK_JAR := [7, 8]
-const FRAME_WINDUP := 9
-const FRAME_THROW := 10
-const FRAME_CARRY := 11
-const FRAMES_CARRY_WALK := [12, 13]
+const FRAMES_WALK := [1, 2, 3, 4, 5, 6]
+const FRAMES_FLEX := [7, 8, 9]
+const FRAME_IDLE_JAR := 10
+const FRAMES_WALK_JAR := [11, 12, 13, 14, 15, 16]
+const FRAME_WINDUP := 17
+const FRAME_THROW := 18
+const FRAME_CARRY := 19
+const FRAMES_CARRY_WALK := [20, 21, 22, 23, 24, 25]
+const WALK_FPS := 10.0
 const HAND := Vector2(6, -15)       # права рука стоячого героя відносно ніг (для вудки)
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
@@ -129,13 +131,13 @@ func _update_sprite() -> void:
 	rod.rotation = rod_angle * side
 	rod.position = Vector2(HAND.x * side, HAND.y)
 	if carrying_dog:
-		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * 6) % 2] if anim_time > 0.0 else FRAME_CARRY
+		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * WALK_FPS * 0.8) % 6] if anim_time > 0.0 else FRAME_CARRY
 	elif pose_time > 0.0:
 		sprite.frame = pose_frame
 	elif fishing != Fishing.NONE:
 		sprite.frame = FRAME_IDLE  # обидві руки на вудці, без банки
 	elif anim_time > 0.0:
-		sprite.frame = FRAMES_WALK_JAR[int(anim_time * 6) % 2]
+		sprite.frame = FRAMES_WALK_JAR[int(anim_time * WALK_FPS) % 6]
 	else:
 		sprite.frame = FRAME_IDLE_JAR
 

@@ -4,9 +4,9 @@
 Запуск: python3 tools/hero_actions.py   (потрібні pillow, numpy)
 
 Кадри player.png (48x64, усі дивляться ПРАВОРУЧ; вліво гра дзеркалить; зверху 16 px запасу):
-  0 стоїть   1-2 крок   3-5 біцепс
-  6 стоїть з банкою   7-8 крок з банкою   9 замах банкою   10 кидок (рука вперед)
-  11 стоїть з псом на плечах   12-13 йде з псом на плечах   (пес береться з assets/dog.png)
+  0 стоїть   1-6 крок (ноги домальовані)   7-9 біцепс
+  10 стоїть з банкою   11-16 крок з банкою   17 замах банкою   18 кидок (рука вперед)
+  19 стоїть з псом на плечах   20-25 йде з псом на плечах   (пес береться з assets/dog.png)
 """
 import os
 import numpy as np
@@ -210,19 +210,87 @@ def carry_frame(upper_src, lower_src, dog, bob):
     return out
 
 
+HIP_Y = 35          # до цього рядка — тіло з пози «стоїть», нижче — ноги домальовані
+WALK_FRAMES = 6
+JEANS = [(30, 40, 58, 255), (44, 58, 80, 255), (62, 80, 108, 255)]
+JEANS_BACK = [(24, 32, 46, 255), (34, 44, 62, 255), (46, 60, 82, 255)]
+SHOE, SOLE = (26, 26, 32, 255), (222, 228, 238, 255)
+
+
+def _stamp(fr, cx, cy, r, ramp):
+    for y in range(int(cy - r - 1), int(cy + r + 2)):
+        for x in range(int(cx - r - 1), int(cx + r + 2)):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            if dx * dx + dy * dy <= r * r and 0 <= x < F and 0 <= y < F:
+                # світло зліва: лівий край світліший, правий темніший
+                k = 2 if dx < -r * 0.35 else (0 if dx > r * 0.45 else 1)
+                fr[y, x] = ramp[k]
+
+
+def _limb(fr, a, b, r, ramp):
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2) + 1
+    for i in range(n + 1):
+        t = i / n
+        _stamp(fr, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, r, ramp)
+
+
+def _leg(fr, hip_x, hip_y, phase, ramp):
+    """Нога: стегно, коліно, гомілка, кросівок. phase 0..1 — фаза кроку."""
+    ang = 2 * np.pi * phase
+    dx = 3.5 * np.cos(ang)                      # вперед-назад
+    lift = 2.5 * max(0.0, -np.sin(ang))         # відрив від землі, коли нога йде вперед
+    foot = (hip_x + dx, F - 3 - lift)
+    knee = ((hip_x + foot[0]) / 2 + 0.6 + lift * 0.8, (hip_y + foot[1]) / 2)
+    _limb(fr, (hip_x, hip_y), knee, 3.0, ramp)
+    _limb(fr, knee, (foot[0], foot[1] - 1), 2.6, ramp)
+    fx, fy = int(round(foot[0])), int(round(foot[1]))
+    for y in range(fy - 1, fy + 2):            # кросівок носком вперед (праворуч)
+        for x in range(fx - 3, fx + 4):
+            if 0 <= x < F and 0 <= y < F:
+                fr[y, x] = SOLE if y == fy + 1 else SHOE
+    if 0 <= fy - 1 < F and 0 <= fx + 2 < F:
+        fr[fy - 1, fx + 2] = (70, 70, 80, 255)
+
+
+def walk_cycle(src):
+    """6 кадрів ходьби: верх тіла з референсу, ноги домальовані."""
+    frames = []
+    for k in range(WALK_FRAMES):
+        phase = k / WALK_FRAMES
+        contact = abs(np.cos(2 * np.pi * phase)) > 0.7
+        bob = 1 if contact else 0               # на широкому кроці тіло трохи нижче
+        fr = np.zeros_like(src)
+        fr[bob:HIP_Y + bob] = src[:HIP_Y]
+        legs = np.zeros_like(src)
+        _leg(legs, 20, HIP_Y + bob - 2, phase + 0.5, JEANS_BACK)  # задня нога
+        _leg(legs, 27, HIP_Y + bob - 2, phase, JEANS)             # передня нога
+        a = legs[..., 3] > 0
+        n = np.zeros_like(a)
+        n[1:] |= a[:-1]; n[:-1] |= a[1:]; n[:, 1:] |= a[:, :-1]; n[:, :-1] |= a[:, 1:]
+        below = np.zeros_like(a); below[HIP_Y + bob - 1:] = True
+        fr[a & below] = legs[a & below]
+        fr[n & ~a & below & (fr[..., 3] == 0)] = OUTLINE
+        frames.append(fr)
+    return frames
+
+
 def main():
     base = np.asarray(Image.open(os.path.join(ASSETS, "player_base.png")).convert("RGBA")).copy()
     frames = [base[:, i * F:(i + 1) * F].copy() for i in range(6)]
     frames[0] = frames[0][:, ::-1].copy()  # на референсі стоїть обличчям вліво — розвертаємо
-    idle, walk_a, walk_b, flex_a = frames[0], frames[1], frames[2], frames[3]
-    throw, hand = throw_frame(walk_a)
-    frames += [with_jar(idle), with_jar(walk_a), with_jar(walk_b), with_jar(flex_a, above=True), throw]
-    frames = [np.concatenate([np.zeros((PAD, F, 4), dtype=np.uint8), f]) for f in frames]
+    idle, walk_src, flex_a = frames[0], frames[1], frames[3]
+    walk = walk_cycle(idle)  # рівна поза «стоїть» + домальовані ноги — без стрибка при старті ходьби
+    throw, hand = throw_frame(walk[0])
     dog_sheet = np.asarray(Image.open(os.path.join(ASSETS, "dog.png")).convert("RGBA"))
     dog = dog_sheet[:, 0:40].copy()
-    frames += [carry_frame(flex_a, None, dog, 0),
-               carry_frame(flex_a, walk_a, dog, 1),
-               carry_frame(flex_a, walk_b, dog, 0)]
+    pad = lambda f: np.concatenate([np.zeros((PAD, F, 4), dtype=np.uint8), f])
+    sheet_frames = [idle] + walk + frames[3:6]                      # 0, 1-6, 7-9
+    sheet_frames += [with_jar(idle)] + [with_jar(w) for w in walk]  # 10, 11-16
+    sheet_frames += [with_jar(flex_a, above=True), throw]           # 17, 18
+    sheet_frames = [pad(f) for f in sheet_frames]
+    sheet_frames += [carry_frame(flex_a, None, dog, 0)]             # 19
+    sheet_frames += [carry_frame(flex_a, w, dog, k % 2) for k, w in enumerate(walk)]  # 20-25
+    frames = sheet_frames
     sheet = np.concatenate(frames, axis=1)
     Image.fromarray(sheet, "RGBA").save(os.path.join(ASSETS, "player.png"))
     Image.fromarray(jar_image(), "RGBA").save(os.path.join(ASSETS, "jar.png"))

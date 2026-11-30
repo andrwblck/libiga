@@ -76,6 +76,20 @@ func _ready() -> void:
 	await frames(10)
 	Input.action_release("move_right")
 	assert(p.sprite.frame in p.FRAMES_CARRY_WALK or p.sprite.frame == p.FRAME_CARRY, "немає ходьби з псом")
+	# ходьба без пса: кадри мають мінятися (ноги рухаються)
+	var seen := {}
+	p._interact()
+	Input.action_press("move_left")
+	for i in 40:
+		await get_tree().physics_frame
+		seen[p.sprite.frame] = true
+	Input.action_release("move_left")
+	print("кадри ходьби: ", seen.keys())
+	assert(seen.size() >= 4, "ноги не рухаються")
+	p._interact()  # знову взяти пса, щоб далі перевірити опускання
+	if p.carrying_dog == null:
+		p.global_position = dog.global_position + Vector2(-20, 0)
+		p._interact()
 	p._interact()
 	assert(p.carrying_dog == null and dog.visible, "пес не опустився")
 	await frames(30)
