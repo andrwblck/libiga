@@ -6,6 +6,7 @@ const BG := preload("res://assets/title_bg.png")
 var main_box := VBoxContainer.new()
 var help_panel := PanelContainer.new()
 var sound_btn: Button
+var music_btn: Button
 var new_btn: Button
 var confirm_new := false
 
@@ -28,8 +29,8 @@ func _ready() -> void:
 	_style(sub, 12, Color("f0ece0"), 4)
 	add_child(sub)
 
-	main_box.position = Vector2(26, 96)
-	main_box.add_theme_constant_override("separation", 6)
+	main_box.position = Vector2(26, 90)
+	main_box.add_theme_constant_override("separation", 4)
 	add_child(main_box)
 	var first: Button
 	if Game.has_save():
@@ -38,6 +39,7 @@ func _ready() -> void:
 		new_btn = _button("Нова гра", _on_play)
 	else:
 		first = _button("Грати", _on_play)
+	music_btn = _button("", _on_music)
 	sound_btn = _button("", _on_sound)
 	_button("Керування", func(): _show_help(true))
 	if not OS.has_feature("web"):
@@ -76,7 +78,7 @@ func _ready() -> void:
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(150, 26)
+	b.custom_minimum_size = Vector2(150, 22)
 	_style_button(b)
 	b.pressed.connect(cb)
 	main_box.add_child(b)
@@ -100,7 +102,13 @@ func _on_sound() -> void:
 	Game.sfx("click")
 	_update_sound_text()
 
+func _on_music() -> void:
+	Game.set_music(not Game.music_on)
+	Game.sfx("click")
+	_update_sound_text()
+
 func _update_sound_text() -> void:
+	music_btn.text = "Музика: увімк" if Game.music_on else "Музика: вимк"
 	sound_btn.text = "Звук: увімк" if Game.sound_on else "Звук: вимк"
 
 func _show_help(on: bool) -> void:

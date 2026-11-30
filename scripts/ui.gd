@@ -19,6 +19,7 @@ const SEEDS_TEX := preload("res://assets/seeds.png")
 const PRODUCE_TEX := preload("res://assets/produce.png")
 var pause_panel := PanelContainer.new()
 var pause_sound: Button
+var pause_music: Button
 const Menu := preload("res://scripts/menu.gd")
 var dialogue_panel := PanelContainer.new()
 var dialogue_label := Label.new()
@@ -98,6 +99,7 @@ func _ready() -> void:
 	Menu._style(pt, 16, Color("fbe14a"), 4)
 	pv.add_child(pt)
 	_pause_button(pv, "Продовжити", toggle_pause)
+	pause_music = _pause_button(pv, "", _on_pause_music)
 	pause_sound = _pause_button(pv, "", _on_pause_sound)
 	_pause_button(pv, "Головне меню", Game.go_to_menu)
 	pause_panel.add_child(pv)
@@ -123,7 +125,7 @@ func _layout() -> void:
 	toast_label.position = Vector2(40, 40)
 	toast_label.size = Vector2(s.x - 80, 20)
 	dialogue_panel.position = Vector2((s.x - 270) / 2.0, s.y - 80)
-	pause_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 65)
+	pause_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 80)
 	shop.position = Vector2((s.x - 340) / 2.0, 22)
 
 # ---------------------------------------------------------------- город: HUD
@@ -270,7 +272,13 @@ func _on_pause_sound() -> void:
 	Game.sfx("click")
 	_update_pause_sound()
 
+func _on_pause_music() -> void:
+	Game.set_music(not Game.music_on)
+	Game.sfx("click")
+	_update_pause_sound()
+
 func _update_pause_sound() -> void:
+	pause_music.text = "Музика: увімк" if Game.music_on else "Музика: вимк"
 	pause_sound.text = "Звук: увімк" if Game.sound_on else "Звук: вимк"
 
 func _style_label(l: Label, col: Color, size: int) -> void:

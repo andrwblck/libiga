@@ -55,7 +55,9 @@ var gold := 0
 var fish_count := 0
 var fish_value := 0
 var in_dialogue := false
-var sound_on := true
+var sound_on := true   # увесь звук (шина Master)
+var music_on := true   # тільки музика (окрема шина Music)
+const MUSIC_BUS := "Music"
 
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
@@ -74,6 +76,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # звук і меню працюють і на паузі
 	reset_farm()
 	_setup_inputs()
+	_setup_music_bus()
 	_load_settings()
 	for n in SFX:
 		_streams[n] = load("res://assets/sfx/%s.wav" % n)
@@ -83,6 +86,7 @@ func _ready() -> void:
 		_players.append(p)
 	music.stream = load("res://assets/sfx/music.wav")
 	music.volume_db = -6.0
+	music.bus = MUSIC_BUS
 	music.finished.connect(music.play)  # по колу
 	add_child(music)
 
@@ -116,18 +120,40 @@ func play_music() -> void:
 	if audio_enabled and not music.playing:
 		music.play()
 
+## Окрема шина для музики — її можна вимкнути, не чіпаючи звуки гри
+func _setup_music_bus() -> void:
+	if AudioServer.get_bus_index(MUSIC_BUS) == -1:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, MUSIC_BUS)
+		AudioServer.set_bus_send(i, "Master")
+
 func set_sound(on: bool) -> void:
 	sound_on = on
-	AudioServer.set_bus_mute(0, not on)
+	_apply_audio()
+	_save_settings()
+
+func set_music(on: bool) -> void:
+	music_on = on
+	_apply_audio()
+	_save_settings()
+
+func _apply_audio() -> void:
+	AudioServer.set_bus_mute(0, not sound_on)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC_BUS), not music_on)
+
+func _save_settings() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("audio", "on", on)
+	cfg.set_value("audio", "on", sound_on)
+	cfg.set_value("audio", "music", music_on)
 	cfg.save(SETTINGS)
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		sound_on = cfg.get_value("audio", "on", true)
-	AudioServer.set_bus_mute(0, not sound_on)
+		music_on = cfg.get_value("audio", "music", true)
+	_apply_audio()
 
 # ---------------------------------------------------------------- збереження
 ## Файл у user:// — у браузері це IndexedDB (як localStorage), на ПК — тека даних гри.
