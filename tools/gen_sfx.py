@@ -143,7 +143,8 @@ def sfx():
         crunch = smooth(n, 3 + i) * 1.4                         # хрумкий сніг: глухий шум…
         for _ in range(9):                                       # …з тріском окремих сніжинок
             p0 = rng.integers(0, len(crunch) - 40)
-            crunch[p0:p0 + 30] += env(noise(30 / RATE, 1), 0.0005, 2.5)[:30] * 0.7
+            grain = env(noise(40 / RATE, 1), 0.0005, 2.5)[:30]
+            crunch[p0:p0 + len(grain)] += grain * 0.7
         save(f"step_snow{i + 1}", env(crunch, 0.006, 1.6), 0.22)
         tap = env(noise(0.05, 1), 0.0008, 3.0) * 0.8 + env(square(170 + i * 25, 0.05, 0.5), 0.0008, 3.5) * 0.25
         save(f"step_stone{i + 1}", tap, 0.2)                     # бруківка: короткий твердий стук
