@@ -3,9 +3,10 @@
 
 Запуск: python3 tools/hero_actions.py   (потрібні pillow, numpy)
 
-Кадри player.png (48x48, усі дивляться ПРАВОРУЧ; вліво гра дзеркалить):
+Кадри player.png (48x64, усі дивляться ПРАВОРУЧ; вліво гра дзеркалить; зверху 16 px запасу):
   0 стоїть   1-2 крок   3-5 біцепс
   6 стоїть з банкою   7-8 крок з банкою   9 замах банкою   10 кидок (рука вперед)
+  11 стоїть з псом на плечах   12-13 йде з псом на плечах   (пес береться з assets/dog.png)
 """
 import os
 import numpy as np
@@ -140,6 +141,75 @@ def throw_frame(fr):
     return fr, (sx + 12, 21)
 
 
+PAD = 16  # запас зверху під пса на плечах
+
+
+def jeans_row(fr):
+    """Перший рядок, де починаються джинси (талія)."""
+    r, g, b, a = [fr[..., i].astype(int) for i in range(4)]
+    jeans = (a > 0) & (b > r + 8) & (r < 80)
+    for y in range(20, F):
+        if jeans[y].sum() >= 4:
+            return y
+    return 32
+
+
+def keep_leg_pixel(fr, x, y):
+    """Лишаємо тільки джинси, кросівки і їхній контур — без звислих рук."""
+    r, g, b = [int(v) for v in fr[y, x, :3]]
+    if y >= F - 7:
+        return True
+    if b > r + 8 and r < 80:
+        return True
+    if r + g + b < 150:  # темний контур — тільки поряд з джинсами
+        for xx in (x - 1, x + 1):
+            if 0 <= xx < F and fr[y, xx, 3]:
+                rr, gg, bb = [int(v) for v in fr[y, xx, :3]]
+                if bb > rr + 8 and rr < 80:
+                    return True
+    return False
+
+
+def body_center(fr, y):
+    xs = np.nonzero(fr[y, :, 3] > 0)[0]
+    return (xs.min() + xs.max()) / 2
+
+
+def carry_frame(upper_src, lower_src, dog, bob):
+    """Пес на плечах: верх — поза «руки вгору» (тримає пса), низ — ноги з кроку."""
+    up = np.zeros((F + PAD, F, 4), dtype=np.uint8)
+    up[PAD:] = upper_src
+    if lower_src is not None:
+        # усі кадри вирівняні по ногах — зшиваємо по фіксованому рядку: верх з пози, ноги з кроку
+        seam = 36
+        dx = int(round(body_center(upper_src, seam - 4) - body_center(lower_src, seam - 4)))
+        up[PAD + seam:] = 0
+        for y in range(seam - 2, F):
+            for x in range(F):
+                if lower_src[y, x, 3] and 0 <= x + dx < F and keep_leg_pixel(lower_src, x, y):
+                    up[PAD + y, x + dx] = lower_src[y, x]
+    out = up.copy()
+    # пес лежить на плечах: живіт на лінії плечей, голова пса праворуч
+    head_cols = (16, 32)
+    shoulder = PAD + 19
+    dh, dw = dog.shape[:2]
+    ys, xs = np.nonzero(dog[..., 3])
+    top, bot = ys.min(), ys.max()
+    dx0 = (F - dw) // 2 + 1
+    dy0 = shoulder + 1 - bot + bob
+    comp(out, dog, dx0, dy0)
+    # голова героя — поверх пса (пес за головою), кулаки — поверх лап (тримає)
+    for y in range(PAD, shoulder):
+        for x in range(head_cols[0], head_cols[1]):
+            if up[y, x, 3]:
+                out[y, x] = up[y, x]
+    m = skin_mask(up)
+    m[shoulder + 6:] = False
+    m[:, head_cols[0]:head_cols[1]] = False
+    out[m] = up[m]
+    return out
+
+
 def main():
     base = np.asarray(Image.open(os.path.join(ASSETS, "player_base.png")).convert("RGBA")).copy()
     frames = [base[:, i * F:(i + 1) * F].copy() for i in range(6)]
@@ -147,6 +217,12 @@ def main():
     idle, walk_a, walk_b, flex_a = frames[0], frames[1], frames[2], frames[3]
     throw, hand = throw_frame(walk_a)
     frames += [with_jar(idle), with_jar(walk_a), with_jar(walk_b), with_jar(flex_a, above=True), throw]
+    frames = [np.concatenate([np.zeros((PAD, F, 4), dtype=np.uint8), f]) for f in frames]
+    dog_sheet = np.asarray(Image.open(os.path.join(ASSETS, "dog.png")).convert("RGBA"))
+    dog = dog_sheet[:, 0:40].copy()
+    frames += [carry_frame(flex_a, None, dog, 0),
+               carry_frame(flex_a, walk_a, dog, 1),
+               carry_frame(flex_a, walk_b, dog, 0)]
     sheet = np.concatenate(frames, axis=1)
     Image.fromarray(sheet, "RGBA").save(os.path.join(ASSETS, "player.png"))
     Image.fromarray(jar_image(), "RGBA").save(os.path.join(ASSETS, "jar.png"))

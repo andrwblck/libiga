@@ -51,7 +51,24 @@ func _ready() -> void:
 	assert(p.fishing == p.Fishing.NONE, "вудка не змоталась")
 	assert(not p.rod.visible, "вудка не схована")
 
-	# 3. розмова з дідом і продаж риби
+	# 3. пес: підняти на плечі, пройтись, опустити
+	var dog = get_tree().get_first_node_in_group("dog")
+	assert(dog != null, "немає пса")
+	p.global_position = dog.global_position + Vector2(-20, 0)
+	p._interact()
+	assert(p.carrying_dog == dog and not dog.visible, "пес не піднявся")
+	await frames(2)
+	assert(p.sprite.frame == p.FRAME_CARRY, "немає кадру з псом на плечах")
+	Input.action_press("move_right")
+	await frames(10)
+	Input.action_release("move_right")
+	assert(p.sprite.frame in p.FRAMES_CARRY_WALK or p.sprite.frame == p.FRAME_CARRY, "немає ходьби з псом")
+	p._interact()
+	assert(p.carrying_dog == null and dog.visible, "пес не опустився")
+	await frames(30)
+	print("пес: підняв і опустив, зараз стан ", dog.state)
+
+	# 4. розмова з дідом і продаж риби
 	Game.fish_count = 2
 	Game.fish_value = 13
 	var npc = get_tree().get_first_node_in_group("npcs")

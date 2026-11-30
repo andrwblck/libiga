@@ -18,6 +18,7 @@ const POND_CENTER := Vector2(640, 1200)
 const CAR_POS := Vector2(1540, 610)
 const PLAYER_START := Vector2(1280, 660)
 const NPC_POS := Vector2(1176, 690)
+const DOG_POS := Vector2(1380, 700)
 const SLIMES := [
 	Vector2(1900, 500), Vector2(2150, 720), Vector2(2300, 1000), Vector2(1850, 1200),
 	Vector2(2050, 1350), Vector2(1100, 1250), Vector2(1460, 1300), Vector2(1300, 1460), Vector2(300, 620),
@@ -26,6 +27,7 @@ const SLIMES := [
 var player_scene: PackedScene = load("res://scenes/player.tscn")
 var slime_scene: PackedScene = load("res://scenes/slime.tscn")
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
+var dog_scene: PackedScene = load("res://scenes/dog.tscn")
 
 var rng := RandomNumberGenerator.new()
 var tiles: TileMapLayer
@@ -243,6 +245,9 @@ func _spawn_characters() -> void:
 	var npc := npc_scene.instantiate()
 	npc.position = NPC_POS
 	entities.add_child(npc)
+	var dog := dog_scene.instantiate()
+	dog.position = DOG_POS
+	entities.add_child(dog)
 	for p in SLIMES:
 		var s := slime_scene.instantiate()
 		s.position = p

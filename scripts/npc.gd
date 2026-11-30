@@ -32,4 +32,5 @@ func talk() -> void:
 		lines.append("Здоров, сусіде! Слизні знову лізуть на луки.")
 		lines.append("Їх ще %d. Жбурляй у них баклажки (ПРОБІЛ)!" % slimes_left)
 		lines.append("А на ставку можна рибалити — підійди до води і тисни E.")
+		lines.append("І пригляди за своїм чау-чау — підійди і E, посадиш на плечі.")
 	Game.start_dialogue(npc_name, lines)

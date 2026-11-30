@@ -13,6 +13,8 @@ const FRAME_IDLE_JAR := 6
 const FRAMES_WALK_JAR := [7, 8]
 const FRAME_WINDUP := 9
 const FRAME_THROW := 10
+const FRAME_CARRY := 11
+const FRAMES_CARRY_WALK := [12, 13]
 const HAND := Vector2(6, -15)       # права рука стоячого героя відносно ніг (для вудки)
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
@@ -46,6 +48,7 @@ var bobber_spot := Vector2.ZERO
 var alert := Label.new()
 var catch_icon := Sprite2D.new()
 var rod := Node2D.new()
+var carrying_dog = null   # пес на плечах (або null)
 var rod_angle := 0.0  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 
 @onready var sprite: Sprite2D = $Sprite
@@ -84,7 +87,8 @@ func _physics_process(delta: float) -> void:
 	if not Game.in_dialogue and fishing == Fishing.NONE:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
-	velocity = input * speed + knockback
+	var spd := speed * (0.8 if carrying_dog else 1.0)
+	velocity = input * spd + knockback
 	knockback = knockback.move_toward(Vector2.ZERO, 600 * delta)
 	move_and_slide()
 
@@ -112,6 +116,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if fishing != Fishing.NONE:
 		_reel_in()
+	elif act and carrying_dog:
+		Game.show_toast("Руки зайняті псом. Опусти його — E")
 	elif act and attack_cooldown <= 0.0:
 		_start_throw()
 	elif talk:
@@ -126,6 +132,8 @@ func _update_sprite() -> void:
 		sprite.frame = pose_frame
 	elif fishing != Fishing.NONE:
 		sprite.frame = FRAME_IDLE  # обидві руки на вудці, без банки
+	elif carrying_dog:
+		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * 6) % 2] if anim_time > 0.0 else FRAME_CARRY
 	elif anim_time > 0.0:
 		sprite.frame = FRAMES_WALK_JAR[int(anim_time * 6) % 2]
 	else:
@@ -153,6 +161,19 @@ func _release_jar() -> void:
 
 # ---------------------------------------------------------------- розмова і риболовля
 func _interact() -> void:
+	if carrying_dog:
+		var spot := global_position + aim * 26
+		carrying_dog.put_down(spot)
+		carrying_dog = null
+		Game.show_toast("Пес знову бігає")
+		return
+	for d in get_tree().get_nodes_in_group("dog"):
+		var dog = d
+		if dog.visible and dog.global_position.distance_to(global_position) < 40:
+			dog.pick_up()
+			carrying_dog = dog
+			Game.show_toast("Пес на плечах! E — опустити")
+			return
 	for n in get_tree().get_nodes_in_group("npcs"):
 		var npc = n
 		if npc.global_position.distance_to(global_position) < 48:
@@ -313,6 +334,9 @@ func take_damage(amount: int, from_dir: Vector2) -> void:
 		return
 	if fishing != Fishing.NONE:
 		_stop_fishing()
+	if carrying_dog:  # від удару пес зістрибує
+		carrying_dog.put_down(global_position - from_dir.normalized() * 24)
+		carrying_dog = null
 	hp -= amount
 	invincible = 1.0
 	knockback = from_dir.normalized() * 240
