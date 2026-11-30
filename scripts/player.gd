@@ -17,7 +17,7 @@ const FRAME_THROW := 18
 const FRAME_CARRY := 19
 const FRAMES_CARRY_WALK := [20, 21, 22, 23, 24, 25]
 const WALK_FPS := 10.0
-const HAND := Vector2(6, -15)       # права рука стоячого героя відносно ніг (для вудки)
+const HAND := Vector2(9, -18)       # права рука стоячого героя відносно ніг (для вудки)
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
 const JAR := preload("res://scripts/jar.gd")

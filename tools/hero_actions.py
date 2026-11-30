@@ -262,8 +262,8 @@ def walk_cycle(src):
         fr = np.zeros_like(src)
         fr[bob:HIP_Y + bob] = src[:HIP_Y]
         legs = np.zeros_like(src)
-        _leg(legs, 20, HIP_Y + bob - 2, phase + 0.5, JEANS_BACK)  # задня нога
-        _leg(legs, 27, HIP_Y + bob - 2, phase, JEANS)             # передня нога
+        _leg(legs, 19.5, HIP_Y + bob - 2, phase + 0.5, JEANS_BACK)  # задня нога
+        _leg(legs, 26.5, HIP_Y + bob - 2, phase, JEANS)             # передня нога
         a = legs[..., 3] > 0
         n = np.zeros_like(a)
         n[1:] |= a[:-1]; n[:-1] |= a[1:]; n[:, 1:] |= a[:, :-1]; n[:, :-1] |= a[:, 1:]
@@ -277,7 +277,6 @@ def walk_cycle(src):
 def main():
     base = np.asarray(Image.open(os.path.join(ASSETS, "player_base.png")).convert("RGBA")).copy()
     frames = [base[:, i * F:(i + 1) * F].copy() for i in range(6)]
-    frames[0] = frames[0][:, ::-1].copy()  # на референсі стоїть обличчям вліво — розвертаємо
     idle, walk_src, flex_a = frames[0], frames[1], frames[3]
     walk = walk_cycle(idle)  # рівна поза «стоїть» + домальовані ноги — без стрибка при старті ходьби
     throw, hand = throw_frame(walk[0])
