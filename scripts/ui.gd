@@ -467,6 +467,9 @@ func _fill_load() -> void:
 		if id != "":
 			b.icon = _icon(Game.SHOP_ITEMS[id]["icon"])
 			b.tooltip_text = Game.SHOP_ITEMS[id]["name"]
+			var full := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			full.bg_color = Color(0.42, 0.39, 0.5, 0.95)  # заповнений слот світліший — темні речі (шини) видно
+			b.add_theme_stylebox_override("normal", full)
 		b.pressed.connect(_on_slot.bind(s))
 		grid.add_child(b)
 	h.add_child(grid)

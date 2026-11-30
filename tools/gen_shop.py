@@ -34,11 +34,16 @@ def boots(c, o):
 
 
 def tyre(c, o):
-    ellipse(c, o + 12, 12, 10, 10, C(30, 30, 32))
+    # боковина світліша за чорне тло меню, протектор і відблиск — щоб шину було видно на темних кнопках
+    ellipse(c, o + 12, 12, 10, 10, C(62, 62, 68))
+    ellipse(c, o + 12, 12, 7, 7, C(86, 86, 94))         # внутрішній борт
     ellipse(c, o + 12, 12, 5, 5, C(0, 0, 0, 0))
     for k in range(16):
         a = k * math.pi / 8
-        px(c, int(o + 12 + math.cos(a) * 9), int(12 + math.sin(a) * 9), C(70, 70, 74))
+        px(c, int(o + 12 + math.cos(a) * 9), int(12 + math.sin(a) * 9), C(128, 128, 136))
+    for k in range(5):                                   # відблиск зліва-зверху
+        a = math.pi * (1.05 + k * 0.1)
+        px(c, int(round(o + 12 + math.cos(a) * 8)), int(round(12 + math.sin(a) * 8)), C(168, 168, 176))
     for y in range(24):
         for x in range(o, o + 24):
             if (x - o - 12) ** 2 + (y - 12) ** 2 <= 20:
@@ -46,7 +51,13 @@ def tyre(c, o):
 
 
 def wheel(c, o):
-    ellipse(c, o + 12, 12, 10, 10, C(30, 30, 32))
+    ellipse(c, o + 12, 12, 10, 10, C(62, 62, 68))
+    for k in range(16):
+        a = k * math.pi / 8
+        px(c, int(o + 12 + math.cos(a) * 9), int(12 + math.sin(a) * 9), C(128, 128, 136))
+    for k in range(5):
+        a = math.pi * (1.05 + k * 0.1)
+        px(c, int(round(o + 12 + math.cos(a) * 8)), int(round(12 + math.sin(a) * 8)), C(168, 168, 176))
     ellipse(c, o + 12, 12, 6, 6, C(170, 174, 184))
     ellipse(c, o + 11, 11, 4.5, 4.5, C(210, 214, 222))
     for k in range(6):
