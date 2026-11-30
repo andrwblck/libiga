@@ -131,6 +131,7 @@ func surface_at(pos: Vector2) -> String:
 # ---------------------------------------------------------------- день і ніч
 # ---------------------------------------------------------------- доставка посилок
 const PARCEL_SPOT := Vector2(1280, 628)   # перед сходами тераси
+const PARCEL_COLS := [0, -20, 20, -40, 40]  # перша посилка — просто перед сходами, далі обабіч
 var parcels: Array = []
 var parcel_tex: Texture2D = load("res://assets/parcel.png")
 
@@ -146,7 +147,7 @@ func _sync_parcels() -> void:
 		var s := Sprite2D.new()
 		s.texture = parcel_tex
 		var i := parcels.size()
-		s.position = PARCEL_SPOT + Vector2((i % 5) * 20 - 40, (i / 5) * 14)
+		s.position = PARCEL_SPOT + Vector2(PARCEL_COLS[i % 5], (i / 5) * 14)
 		s.offset = Vector2(0, -8)
 		s.add_to_group("parcels")
 		entities.add_child(s)
