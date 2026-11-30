@@ -57,7 +57,7 @@ func _ready() -> void:
 	_build_house()
 	_build_pond()
 	_build_farm()
-	_add_prop("res://assets/car.png", CAR_POS, 70, Vector2(138, 22))
+	_add_prop("res://assets/car.png", CAR_POS, 78, Vector2(150, 22))
 	_build_nature()
 	_build_borders()
 	_spawn_characters()
