@@ -28,7 +28,8 @@ func _ready() -> void:
 
 	# 2. риболовля
 	var pond = get_tree().get_first_node_in_group("water")
-	p.global_position = pond.global_position + Vector2(0, pond.ay * 1.1)
+	# стоїмо на східному березі — вода зліва, герой має розвернутись і закинути вліво
+	p.global_position = pond.global_position + Vector2(pond.ax * 1.12, 0)
 	p._interact()
 	assert(p.fishing == p.Fishing.CASTING, "не почався закид")
 	assert(p.rod.visible, "немає вудки")
@@ -37,6 +38,10 @@ func _ready() -> void:
 	var pd: float = pond.water_distance(p.bobber.position)
 	print("поплавок у воді: d = ", pd, ", від гравця ", p.bobber.position.distance_to(p.global_position), " px")
 	assert(pd < 0.95, "поплавок не у воді")
+	var tip: Vector2 = p._rod_tip()
+	print("кінчик вудки: ", tip - p.global_position)
+	assert(tip.x < p.global_position.x - 10, "вудка дивиться не на воду")
+	assert(p.bobber.position.x < p.global_position.x, "поплавок не з того боку")
 	p.fish_timer = 0.01
 	await frames(3)
 	assert(p.fishing == p.Fishing.BITE, "немає клювання")

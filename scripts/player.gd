@@ -46,6 +46,7 @@ var bobber_spot := Vector2.ZERO
 var alert := Label.new()
 var catch_icon := Sprite2D.new()
 var rod := Node2D.new()
+var rod_angle := 0.0  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -119,6 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _update_sprite() -> void:
 	var side := -1.0 if sprite.flip_h else 1.0
 	rod.scale.x = side
+	rod.rotation = rod_angle * side
 	rod.position = Vector2(HAND.x * side, HAND.y)
 	if pose_time > 0.0:
 		sprite.frame = pose_frame
@@ -165,7 +167,7 @@ func _interact() -> void:
 
 func _rod_tip() -> Vector2:
 	# кінчик вудки у світових координатах
-	return rod.global_position + Vector2(0, -40).rotated(rod.rotation) * Vector2(rod.scale.x, 1)
+	return rod.global_position + Vector2(0, -40).rotated(rod.rotation)
 
 func _start_fishing(spot: Vector2) -> void:
 	fishing = Fishing.CASTING
@@ -174,7 +176,7 @@ func _start_fishing(spot: Vector2) -> void:
 		sprite.flip_h = spot.x < global_position.x
 	_update_sprite()
 	rod.show()
-	rod.rotation = ROD_REST
+	rod_angle = ROD_REST
 	bobber = Sprite2D.new()
 	bobber.texture = BOBBER_TEX
 	bobber.hide()
@@ -186,8 +188,8 @@ func _start_fishing(spot: Vector2) -> void:
 	get_parent().add_child(fishing_line)
 	# замах назад -> закид вперед -> поплавок летить дугою у воду
 	var tw := create_tween()
-	tw.tween_property(rod, "rotation", ROD_BACK, 0.3).set_ease(Tween.EASE_OUT)
-	tw.tween_property(rod, "rotation", ROD_REST, 0.12)
+	tw.tween_property(self, "rod_angle", ROD_BACK, 0.3).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "rod_angle", ROD_REST, 0.12)
 	tw.tween_callback(_bobber_out)
 	tw.tween_method(_bobber_fly, 0.0, 1.0, 0.5)
 	tw.tween_callback(_bobber_landed)
@@ -214,7 +216,7 @@ func _update_fishing(delta: float) -> void:
 	if fishing == Fishing.WAITING:
 		fish_timer -= delta
 		bobber.position = bobber_spot + Vector2(0, sin(t * 3.0))
-		rod.rotation = ROD_REST + sin(t * 1.5) * 0.03
+		rod_angle = ROD_REST + sin(t * 1.5) * 0.03
 		if fish_timer <= 0.0:
 			fishing = Fishing.BITE
 			fish_timer = 0.9  # час на реакцію
@@ -223,7 +225,7 @@ func _update_fishing(delta: float) -> void:
 	elif fishing == Fishing.BITE:
 		fish_timer -= delta
 		bobber.position = bobber_spot + Vector2(sin(t * 25.0) * 1.5, 4)  # поплавок тоне
-		rod.rotation = ROD_REST + 0.15 + sin(t * 40.0) * 0.08           # вудка гнеться
+		rod_angle = ROD_REST + 0.15 + sin(t * 40.0) * 0.08           # вудка гнеться
 		if fish_timer <= 0.0:
 			Game.show_toast("Риба зірвалась...")
 			_reel(false)
@@ -246,7 +248,7 @@ func _reel(caught: bool) -> void:
 	fishing = Fishing.REELING
 	alert.hide()
 	var tw := create_tween()
-	tw.tween_property(rod, "rotation", ROD_UP, 0.15)
+	tw.tween_property(self, "rod_angle", ROD_UP, 0.15)
 	tw.parallel().tween_method(_bobber_back, 0.0, 1.0, 0.35)
 	tw.tween_callback(_finish_reel.bind(caught))
 
