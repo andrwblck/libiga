@@ -49,6 +49,7 @@ var shake := 0.0
 var ended := false
 var floaters: Array = []        # спливаючі «+3» / «-10»
 var rng := RandomNumberGenerator.new()
+var debug := OS.has_environment("STREAM_DEBUG")  # діагностика в автотесті
 
 func _ready() -> void:
 	rng.randomize()
@@ -240,7 +241,12 @@ func _show_popup() -> void:
 	popup.show()
 
 # ---------------------------------------------------------------- цикл
+func _dbg(t: String) -> void:
+	if debug:
+		print("[stream] ", t)
+
 func _process(delta: float) -> void:
+	_dbg("process start")
 	if ended:
 		queue_redraw()
 		return
@@ -291,7 +297,9 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - delta)
 	position = Vector2(randf_range(-3, 3), randf_range(-3, 3)) if shake > 0.0 else Vector2.ZERO
 	dog_bark = maxf(0.0, dog_bark - delta)
+	_dbg("animate")
 	_animate_hero()
+	_dbg("animate done")
 	hud.text = "LIVE   глядачі: %d   золото: %d (+%d)\nрепутація: %d   серія: %d" % [viewers, Game.gold, earned, Game.reputation, combo]
 	queue_redraw()
 
@@ -331,6 +339,7 @@ func finish() -> void:
 
 # ---------------------------------------------------------------- малювання
 func _draw() -> void:
+	_dbg("draw start")
 	var font := get_theme_default_font()
 	# рамка «вебкамери»
 	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1, 0.3, 0.6, 0.5), false, 2.0)
@@ -344,9 +353,11 @@ func _draw() -> void:
 	draw_rect(cr, Color(0.05, 0.04, 0.08, 0.72))
 	draw_rect(cr, Color(1, 1, 1, 0.25), false, 1.0)
 	draw_string(font, cr.position + Vector2(6, 12), "ЧАТ", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1, 1, 1, 0.6))
+	_dbg("draw chat")
 	for m in messages:
 		if m != dragging:
 			_draw_msg(m)
+	_dbg("draw floaters %d" % floaters.size())
 	if dragging != null:
 		_draw_msg(dragging, true)
 	for f in floaters:
