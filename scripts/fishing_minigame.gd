@@ -34,6 +34,7 @@ func setup(diff: float, icon_frame: int) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_to_group("minigame")  # поки вона на екрані, підказки виводяться зверху
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(62, TRACK_H + 46)
 	# по центру екрана — щоб не перекривати кнопки керування праворуч

@@ -19,6 +19,7 @@ const ROW_Y := [404, 484, 564]
 const FIRST_X := 816
 const BARREL := Vector2(1022, 420)
 const WEED_CHANCE := 0.25
+const FENCE_LAYER := 16  # фізичний шар 5
 const PEST_CHANCE := 0.3
 
 var plots: Array = []      # кожна лунка — Dictionary зі станом і вузлами
@@ -54,11 +55,12 @@ func _build_fence() -> void:
 		main._add_prop("res://assets/fence_v.png", Vector2(AREA.position.x + 2, y + 32), 32, Vector2.ZERO)
 		main._add_prop("res://assets/fence_v.png", Vector2(AREA.end.x - 4, y + 32), 32, Vector2.ZERO)
 		y += 32
-	main._add_wall(Rect2(AREA.position.x, AREA.position.y - 8, AREA.size.x, 10))
-	main._add_wall(Rect2(AREA.position.x, AREA.end.y - 8, GATE_X.x - AREA.position.x, 10))
-	main._add_wall(Rect2(GATE_X.y, AREA.end.y - 8, AREA.end.x - GATE_X.y, 10))
-	main._add_wall(Rect2(AREA.position.x - 4, AREA.position.y, 10, AREA.size.y))
-	main._add_wall(Rect2(AREA.end.x - 6, AREA.position.y, 10, AREA.size.y))
+	# паркан — на шарі 5 (16): блокує героя і пса, але банка через нього перелітає
+	main._add_wall(Rect2(AREA.position.x, AREA.position.y - 8, AREA.size.x, 10), FENCE_LAYER)
+	main._add_wall(Rect2(AREA.position.x, AREA.end.y - 8, GATE_X.x - AREA.position.x, 10), FENCE_LAYER)
+	main._add_wall(Rect2(GATE_X.y, AREA.end.y - 8, AREA.end.x - GATE_X.y, 10), FENCE_LAYER)
+	main._add_wall(Rect2(AREA.position.x - 4, AREA.position.y, 10, AREA.size.y), FENCE_LAYER)
+	main._add_wall(Rect2(AREA.end.x - 6, AREA.position.y, 10, AREA.size.y), FENCE_LAYER)
 
 func _build_plots() -> void:
 	for ry in ROW_Y:
@@ -221,7 +223,7 @@ func do_action(i: int) -> String:
 			tool = "hand"
 		"wait":
 			var c: Dictionary = Game.CROPS[p["crop"]]
-			Game.show_toast("%s росте: %d з %d днів. Полито ✔ — чекай ранку" % [c["short"], p["growth"], c["days"]])
+			Game.show_toast("%s росте: %d з %d днів. Вже полито — чекай ранку" % [c["short"], p["growth"], c["days"]])
 			return "none"
 	_refresh(i)
 	return tool

@@ -64,10 +64,10 @@ var tool := Node2D.new()      # інструмент у руці (сапа, лі
 var tool_sprite := Sprite2D.new()
 var tool_angle := 0.0
 var tool_time := 0.0          # поки > 0 — герой працює і стоїть на місці
-var rod_angle := 0.0
+var rod_angle := 0.0       # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 var last_step := -1        # кадр циклу ходьби, на якому вже був звук кроку
 var steps_played := 0      # для автотесту
-var last_surface := ""  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
+var last_surface := ""     # сніг / бруківка / дерево — для звуку кроків
 
 @onready var sprite: Sprite2D = $Sprite
 
@@ -236,7 +236,7 @@ func _interact() -> void:
 			npc.talk()
 			return
 	for pc in get_tree().get_nodes_in_group("parcels"):
-		if pc.global_position.distance_to(global_position) < 30:
+		if pc.global_position.distance_to(global_position) < 36:
 			var item := Game.pick_up_parcel()
 			if item != "":
 				Game.sfx("pickup")
@@ -250,7 +250,7 @@ func _interact() -> void:
 			ui_car.car_menu()
 		return
 	var door = get_tree().get_first_node_in_group("door")
-	if door and door.global_position.distance_to(global_position) < 30:
+	if door and door.global_position.distance_to(global_position) < 46:
 		var ui = get_tree().get_first_node_in_group("ui")
 		if ui:
 			ui.house_menu()
@@ -268,7 +268,10 @@ func _interact() -> void:
 			Game.tutorial_once("fishing")  # перший раз — інструкція (гра на паузі, закид після неї)
 			_start_fishing(water.cast_point(global_position))
 			return
-	Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")
+	if farm and farm.AREA.has_point(global_position):
+		Game.show_toast("Підійди ближче до лунки — рамка показує, яку обрано")
+	else:
+		Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")
 
 # ---------------------------------------------------------------- інструменти городу
 func use_tool(kind: String) -> void:

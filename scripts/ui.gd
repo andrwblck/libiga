@@ -6,6 +6,7 @@ var hearts := HBoxContainer.new()
 var gold_label := Label.new()
 var fish_label := Label.new()
 var toast_label := Label.new()
+var toast_panel := PanelContainer.new()  # підказка з фоном (щоб не зливалась з HUD і світом)
 var toast_tween: Tween
 var clock_label := Label.new()
 var seed_label := Label.new()
@@ -76,12 +77,23 @@ func _ready() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
 
-	toast_label.position = Vector2(40, 40)
-	toast_label.size = Vector2(400, 20)
+	var tstyle := StyleBoxFlat.new()
+	tstyle.bg_color = Color(0.06, 0.05, 0.09, 0.82)
+	tstyle.border_color = Color(1, 1, 1, 0.3)
+	tstyle.set_border_width_all(1)
+	tstyle.content_margin_left = 8
+	tstyle.content_margin_right = 8
+	tstyle.content_margin_top = 3
+	tstyle.content_margin_bottom = 4
+	toast_panel.add_theme_stylebox_override("panel", tstyle)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(toast_label, Color.WHITE, 12)
-	toast_label.modulate.a = 0.0
-	add_child(toast_label)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_label(toast_label, Color.WHITE, 11)
+	toast_panel.add_child(toast_label)
+	toast_panel.modulate.a = 0.0
+	add_child(toast_panel)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.12, 0.2, 0.92)
@@ -96,6 +108,8 @@ func _ready() -> void:
 	dialogue_label.custom_minimum_size = Vector2(262, 64)
 	dialogue_panel.add_child(dialogue_label)
 	dialogue_panel.hide()
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialogue_panel.gui_input.connect(_on_dialogue_click)  # на телефоні — торкнись вікна, щоб гортати
 	add_child(dialogue_panel)
 
 	add_child(preload("res://scripts/touch_controls.gd").new())
@@ -136,8 +150,7 @@ func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	clock_label.position = Vector2(s.x - 196, 4)
 	fade.size = s
-	toast_label.position = Vector2(40, 40)
-	toast_label.size = Vector2(s.x - 80, 20)
+	_place_toast()
 	dialogue_panel.position = Vector2((s.x - 270) / 2.0, s.y - 80)
 	pause_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 80)
 	shop.position = Vector2((s.x - 340) / 2.0, 22)
@@ -426,15 +439,15 @@ func _fill_load() -> void:
 		e.text = "Нема речей.\nЗамов в онлайн-магазині\nі забери посилку."
 		_style_label(e, Color(1, 1, 1, 0.6), 9)
 		left.add_child(e)
-	for i in mini(Game.home_items.size(), 6):
+	for i in mini(Game.home_items.size(), 5):
 		var id: String = Game.home_items[i]
 		var b := _small_btn(Game.SHOP_ITEMS[id]["short"], 126, _on_load_item.bind(i))
 		b.icon = _icon(Game.SHOP_ITEMS[id]["icon"])
-		b.custom_minimum_size = Vector2(126, 26)
+		b.custom_minimum_size = Vector2(126, 24)
 		left.add_child(b)
-	if Game.home_items.size() > 6:
+	if Game.home_items.size() > 5:
 		var more := Label.new()
-		more.text = "…і ще %d" % (Game.home_items.size() - 6)
+		more.text = "…і ще %d" % (Game.home_items.size() - 5)
 		_style_label(more, Color(1, 1, 1, 0.6), 9)
 		left.add_child(more)
 	h.add_child(left)
@@ -554,12 +567,34 @@ func _on_fish_changed(count: int, value: int) -> void:
 
 func _on_toast(text: String) -> void:
 	toast_label.text = text
+	_place_toast()
 	if toast_tween:
 		toast_tween.kill()
-	toast_label.modulate.a = 1.0
+	toast_panel.modulate.a = 1.0
 	toast_tween = create_tween()
-	toast_tween.tween_interval(2.2)
-	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
+	toast_tween.tween_interval(2.4)
+	toast_tween.tween_property(toast_panel, "modulate:a", 0.0, 0.5)
+
+## Підказка — знизу по центру (між джойстиком і кнопками, над вікном діалогу);
+## коли відкрите меню чи міні-гра — зверху, щоб нічого не перекривати.
+func _place_toast() -> void:
+	var s := get_viewport().get_visible_rect().size
+	var w := minf(260.0, s.x - 220.0)
+	toast_label.custom_minimum_size = Vector2(w, 0)
+	toast_panel.reset_size()
+	var sz := toast_panel.get_combined_minimum_size()
+	var top := modal_open() or get_tree().get_first_node_in_group("minigame") != null
+	var y := 4.0 if top else s.y - 92.0 - sz.y
+	toast_panel.position = Vector2(((s.x - sz.x) / 2.0), y).round()
+
+## Чи відкрите вікно, що перекриває гру (тоді сенсорні кнопки ховаються)
+func modal_open() -> bool:
+	return shop.visible or house_panel.visible or online_panel.visible or car_panel.visible \
+		or load_panel.visible or pause_panel.visible or Game.tutorial.is_open()
+
+func _on_dialogue_click(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		_advance_dialogue()
 
 func _on_gold_changed(v: int) -> void:
 	gold_label.text = "Золото: %d" % v
@@ -584,7 +619,7 @@ func _on_dialogue_started(who: String, new_lines: PackedStringArray) -> void:
 
 func _show_line() -> void:
 	Game.sfx("talk")
-	dialogue_label.text = "%s: %s\n[E — далі]" % [speaker, lines[line_index]]
+	dialogue_label.text = "%s: %s\n[E або торкнись — далі]" % [speaker, lines[line_index]]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.tutorial.is_open():
@@ -609,10 +644,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") or event.is_action_pressed("attack"):
 		get_viewport().set_input_as_handled()
-		line_index += 1
-		if line_index >= lines.size():
-			dialogue_panel.hide()
-			# відкладено, щоб те саме натискання не відкрило діалог знову
-			Game.call_deferred("end_dialogue")
-		else:
-			_show_line()
+		_advance_dialogue()
+
+func _advance_dialogue() -> void:
+	if not dialogue_panel.visible:
+		return
+	line_index += 1
+	if line_index >= lines.size():
+		dialogue_panel.hide()
+		# відкладено, щоб те саме натискання не відкрило діалог знову
+		Game.call_deferred("end_dialogue")
+	else:
+		_show_line()

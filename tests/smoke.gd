@@ -481,6 +481,60 @@ func _ready() -> void:
 	drive.queue_free()
 	await frames(2)
 
+	# 12. аудит: виправлені баги
+	var ui12 = main.get_node("UI")
+	var farm12 = get_tree().get_first_node_in_group("farm")
+	# банка перелітає низький паркан і влучає в мишу на городі
+	var inside = main.spawn_mouse(Vector2(900, 600))
+	inside.set_process(false)
+	var caught12: int = Game.mice_caught
+	p.global_position = Vector2(900, 700)   # за парканом, під хвірткою… трохи збоку
+	p.global_position = Vector2(860, 690)
+	p.aim = (inside.global_position - p.global_position).normalized()
+	p.attack_cooldown = 0.0
+	p._start_throw()
+	await frames(50)
+	assert(Game.mice_caught == caught12 + 1, "банка не перелетіла паркан")
+	# меню хати відкривається з краю тераси (не тільки впритул до дверей)
+	p.global_position = main.HOUSE_BASE + Vector2(0, 52)
+	p._interact()
+	assert(ui12.house_panel.visible, "з тераси не відкривається меню хати")
+	# сенсорні кнопки ховаються, коли відкрите меню
+	var touch_ui = null
+	for c in ui12.get_children():
+		if c.has_method("release_all"):
+			touch_ui = c
+	await frames(2)
+	assert(touch_ui.hidden_by_modal, "сенсорні кнопки не ховаються під меню")
+	ui12.close_house_menu()
+	await frames(3)
+	assert(not touch_ui.hidden_by_modal, "сенсорні кнопки не повертаються")
+	# діалог гортається дотиком по вікну
+	Game.start_dialogue("Тест", PackedStringArray(["раз", "два"]))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	ui12._on_dialogue_click(click)
+	assert(ui12.line_index == 1, "дотик не гортає діалог")
+	ui12._on_dialogue_click(click)
+	await frames(2)
+	assert(not ui12.dialogue_panel.visible and not Game.in_dialogue, "діалог не закрився дотиком")
+	# посилки: при першій синхронізації без повідомлення (не спамимо при кожному завантаженні)
+	assert(main.parcels_synced, "посилки не синхронізувались")
+	# зіпсоване/старе збереження не валить гру
+	var bad := {"version": Game.SAVE_VERSION, "seeds": {"radish": 2, "banana": 5}, "produce": {"???": 1},
+		"selected_seed": "banana", "home_items": ["armor", "tank"], "car_slots": ["mavic", "nope", null],
+		"orders": [{"item": "boots", "arrive": 1.0}, {"item": "x"}, 5]}
+	Game.apply_save(bad)
+	assert(Game.selected_seed == "radish" and not Game.seeds.has("banana") and Game.produce.is_empty(), "невідомі культури пройшли")
+	assert(Game.home_items == ["armor"] and Game.car_slots[0] == "mavic" and Game.car_slots[1] == "" and Game.car_slots.size() == Game.CAR_SLOTS, "невідомі товари пройшли")
+	assert(Game.orders.size() == 1, "зіпсовані замовлення пройшли")
+	ui12._on_inventory_changed()  # HUD не падає на такому стані
+	Game.pending_world = {}
+	# підсумок після стріму замість «Прогрес завантажено»
+	Game.return_note = ""
+	print("аудит: ok")
+
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()

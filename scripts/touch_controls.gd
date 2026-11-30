@@ -17,6 +17,7 @@ var joy_touch := -1
 var joy_center := JOY_HOME
 var joy_knob := JOY_HOME
 var pressed := {}  # індекс дотику -> назва дії
+var hidden_by_modal := false  # меню/магазин/пауза/інструкція — кнопки ховаються і не заважають
 
 func _layout() -> void:
 	var s := get_viewport_rect().size
@@ -38,9 +39,32 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = DisplayServer.is_touchscreen_available()
 
+func _process(_delta: float) -> void:
+	var ui = get_parent()
+	var modal: bool = ui.modal_open() if ui and ui.has_method("modal_open") else false
+	if modal != hidden_by_modal:
+		hidden_by_modal = modal
+		if modal:
+			release_all()
+		queue_redraw()
+
+## Відпустити все: дії, джойстик (щоб нічого не «залипло»)
+func release_all() -> void:
+	for idx in pressed:
+		_send_action(pressed[idx], false)
+	pressed.clear()
+	joy_touch = -1
+	joy_center = JOY_HOME
+	_move_knob(JOY_HOME)
+
+func _exit_tree() -> void:
+	release_all()  # перехід у стрім/поїздку/меню — нічого не лишається натиснутим
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		visible = true  # з'явиться при першому дотику, навіть якщо не визначилось одразу
+	if hidden_by_modal:
+		return
 	if event is InputEventScreenTouch:
 		_on_touch(event)
 	elif event is InputEventScreenDrag and event.index == joy_touch:
@@ -133,6 +157,8 @@ func _label(font: Font, pos: Vector2, text: String, size: int) -> void:
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
 
 func _draw() -> void:
+	if hidden_by_modal:
+		return
 	var held: Array = pressed.values()
 	var font := get_theme_default_font()
 	# джойстик

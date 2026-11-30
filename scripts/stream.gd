@@ -1,7 +1,7 @@
 extends Control
 ## Стрім: вид з веб-камери. У чаті справа йдуть коментарі-закарлючки на зеленуватому (нормальний)
 ## або червонуватому (токсичний) тлі. Перетягни коментар на 👍 ЛАЙК або 🔨 БАН.
-## Правильно — монети (і серія множить), помилка — мінус репутація. Репутація 0 — стрім закрили.
+## Правильно — гроші на банку (і серія множить), помилка — мінус репутація. Репутація 0 — стрім закрили.
 
 const MSG_H := 22.0
 const CHAT_GAP := 4.0
@@ -105,6 +105,7 @@ func _ready() -> void:
 	if Game.tutorials_enabled:
 		var first: bool = not Game.tutorials_seen.get("stream", false)
 		Game.tutorials_seen["stream"] = true
+		Game._save_settings()
 		Game.tutorial.open("stream", 0 if first else 1, "Почати стрім")
 
 func _layout() -> void:

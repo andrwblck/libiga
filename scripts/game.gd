@@ -123,8 +123,13 @@ func start_drive() -> bool:
 	save_game()
 	playing = false
 	in_dialogue = false
-	get_tree().change_scene_to_file("res://scenes/drive.tscn")
+	change_scene("res://scenes/drive.tscn")
 	return true
+
+## Зміна сцени — відкладено, після того як поточне натискання/дотик повністю оброблено.
+## (Інакше Godot 4.3 видаляє сцену посеред обробки дотику і пише помилку "!is_inside_tree()".)
+func change_scene(path: String) -> void:
+	get_tree().call_deferred("change_scene_to_file", path)
 
 ## Записує результат поїздки: довезене — віддали військовим, втрачене — пропало; кузов порожній
 func store_drive_result(delivered: Array) -> void:
@@ -141,17 +146,21 @@ func store_drive_result(delivered: Array) -> void:
 	_write_save(data)
 
 func finish_drive(delivered: Array) -> void:
+	var total := cargo_count()
 	store_drive_result(delivered)
+	return_note = "Вдома. Довезено військовим: %d з %d" % [delivered.size(), total] if delivered.size() > 0 \
+		else "Вдома. Цього разу вантаж не доїхав..."
 	continue_game()
 
 func finish_drive_abort() -> void:
+	return_note = "Повернувся додому — вантаж лишився в пікапі"
 	continue_game()  # нічого не змінилось — вантаж лишився в машині
 
 func unload_slot(slot: int) -> void:
 	if car_slots[slot] != "":
 		home_items.append(car_slots[slot])
 		car_slots[slot] = ""
-		inventory_changed.emit()  # true, коли йде гра (а не меню)
+		inventory_changed.emit()
 
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
@@ -288,6 +297,7 @@ func _load_settings() -> void:
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
 var pending_world := {}  # що застосувати до світу, коли він збудується (після «Продовжити»)
+var return_note := ""    # що сказати, коли повернулись зі стріму/поїздки
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
@@ -319,7 +329,7 @@ func start_stream() -> void:
 	save_game()
 	playing = false
 	in_dialogue = false
-	get_tree().change_scene_to_file("res://scenes/stream.tscn")
+	change_scene("res://scenes/stream.tscn")
 
 ## Записує результат стріму в збереження (гроші, репутація, +2 години)
 func store_stream_result() -> void:
@@ -332,8 +342,9 @@ func store_stream_result() -> void:
 	data["hour"] = hour
 	_write_save(data)
 
-func end_stream(_earned: int) -> void:
+func end_stream(earned: int) -> void:
 	store_stream_result()
+	return_note = "Стрім завершено: +%s на банку" % money(earned)
 	continue_game()
 
 func load_save() -> Dictionary:
@@ -355,9 +366,11 @@ func apply_save(data: Dictionary) -> void:
 	gold = int(data.get("gold", 0))
 	fish_count = int(data.get("fish_count", 0))
 	fish_value = int(data.get("fish_value", 0))
-	seeds = _int_dict(data.get("seeds", {}))
-	produce = _int_dict(data.get("produce", {}))
+	seeds = _int_dict(data.get("seeds", {}), CROPS)
+	produce = _int_dict(data.get("produce", {}), CROPS)
 	selected_seed = data.get("selected_seed", "radish")
+	if not CROPS.has(selected_seed):
+		selected_seed = "radish"
 	water = int(data.get("water", 0))
 	day = int(data.get("day", 1))
 	hour = float(data.get("hour", 7.0))
@@ -367,25 +380,27 @@ func apply_save(data: Dictionary) -> void:
 	delivered_total = int(data.get("delivered_total", 0))
 	orders = []
 	for o in data.get("orders", []):
-		orders.append({"item": o["item"], "arrive": float(o["arrive"])})
-	home_items = Array(data.get("home_items", []))
+		if o is Dictionary and SHOP_ITEMS.has(o.get("item", "")):
+			orders.append({"item": o["item"], "arrive": float(o.get("arrive", 0.0))})
+	home_items = Array(data.get("home_items", [])).filter(func(id): return SHOP_ITEMS.has(id))
 	car_slots = Array(data.get("car_slots", []))
 	car_slots.resize(CAR_SLOTS)
 	for i in CAR_SLOTS:
-		if car_slots[i] == null:
+		if not SHOP_ITEMS.has(car_slots[i]):
 			car_slots[i] = ""
 	pending_world = data.get("world", {})
 	in_dialogue = false
 
-func _int_dict(d: Dictionary) -> Dictionary:
+func _int_dict(d: Dictionary, known: Dictionary) -> Dictionary:
 	var out := {}
-	for k in d:  # JSON робить усі числа float — повертаємо цілі
-		out[k] = int(d[k])
+	for k in d:  # JSON робить усі числа float — повертаємо цілі; невідомі ключі відкидаємо
+		if known.has(k) and int(d[k]) > 0:
+			out[k] = int(d[k])
 	return out
 
 func continue_game() -> void:
 	apply_save(load_save())
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	change_scene("res://scenes/main.tscn")
 
 func _notification(what: int) -> void:
 	# згорнули вкладку / застосунок, закривають вікно — зберігаємо
@@ -397,7 +412,7 @@ func go_to_menu() -> void:
 	get_tree().paused = false
 	playing = false
 	in_dialogue = false
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	change_scene("res://scenes/menu.tscn")
 
 ## Клавіші керування. Можна також налаштувати в Project > Project Settings > Input Map.
 func _setup_inputs() -> void:
@@ -422,6 +437,7 @@ func _setup_inputs() -> void:
 # ---------------------------------------------------------------- город і час
 func reset_farm() -> void:
 	mice_caught = 0
+	delivered_total = 0
 	reputation = 50
 	bank = 0
 	orders = []
@@ -539,6 +555,7 @@ func end_dialogue() -> void:
 func new_game() -> void:
 	delete_save()
 	pending_world = {}
+	return_note = ""
 	reset_farm()
 	gold = 0
 	fish_count = 0

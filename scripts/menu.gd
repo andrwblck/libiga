@@ -105,7 +105,7 @@ func _on_play() -> void:
 		new_btn.text = "Точно? Прогрес зітреться"
 		return
 	Game.new_game()
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	Game.change_scene("res://scenes/main.tscn")
 
 func _on_sound() -> void:
 	Game.set_sound(not Game.sound_on)

@@ -33,6 +33,7 @@ var npc_scene: PackedScene = load("res://scenes/npc.tscn")
 var dog_scene: PackedScene = load("res://scenes/dog.tscn")
 var baba_scene: PackedScene = load("res://scenes/baba.tscn")
 var daylight := CanvasModulate.new()
+var flakes: CPUParticles2D
 
 var rng := RandomNumberGenerator.new()
 var tiles: TileMapLayer
@@ -69,7 +70,8 @@ func _ready() -> void:
 	if not Game.pending_world.is_empty():
 		load_state(Game.pending_world)
 		Game.pending_world = {}
-		Game.show_toast("Прогрес завантажено. День %d" % Game.day)
+		Game.show_toast(Game.return_note if Game.return_note != "" else "Прогрес завантажено. День %d" % Game.day)
+		Game.return_note = ""
 
 # ---------------------------------------------------------------- збереження світу
 var autosave_timer := 10.0
@@ -132,11 +134,14 @@ const PARCEL_SPOT := Vector2(1280, 628)   # перед сходами терас
 var parcels: Array = []
 var parcel_tex: Texture2D = load("res://assets/parcel.png")
 
+var parcels_synced := false
+
 func _sync_parcels() -> void:
 	var need := Game.arrived_count()
-	if need > parcels.size():
+	if need > parcels.size() and parcels_synced:
 		Game.show_toast("Доставка прибула! Посилка біля сходів хати (E — забрати)")
 		Game.sfx("pickup")
+	parcels_synced = true
 	while parcels.size() < need:
 		var s := Sprite2D.new()
 		s.texture = parcel_tex
@@ -184,7 +189,7 @@ func _build_winter() -> void:
 	# снігопад: шар над світом, під інтерфейсом
 	var layer := CanvasLayer.new()
 	layer.layer = 1
-	var flakes := CPUParticles2D.new()
+	flakes = CPUParticles2D.new()
 	flakes.position = Vector2(240, -12)
 	flakes.amount = 150
 	flakes.lifetime = 8.0
@@ -201,6 +206,13 @@ func _build_winter() -> void:
 	flakes.color = Color(1, 1, 1, 0.85)
 	layer.add_child(flakes)
 	add_child(layer)
+	get_viewport().size_changed.connect(_fit_snow)
+	_fit_snow()
+
+func _fit_snow() -> void:
+	var s := get_viewport().get_visible_rect().size
+	flakes.position = Vector2(s.x / 2.0, -12)
+	flakes.emission_rect_extents = Vector2(s.x / 2.0 + 60.0, 6)
 
 ## Миші вилазять з нір, коли на городі щось росте
 func _spawn_mice(delta: float) -> void:
@@ -334,6 +346,9 @@ func _build_nature() -> void:
 			y += step
 	blocked.append(Rect2(PLAYER_START - Vector2(80, 60), Vector2(160, 120)))
 	blocked.append(Rect2(CAR_POS - Vector2(110, 90), Vector2(220, 130)))
+	for spot in [NPC_POS, DOG_POS, PARCEL_SPOT] + SNOWMEN + MOUSE_HOLES:
+		blocked.append(Rect2(spot - Vector2(50, 50), Vector2(100, 90)))
+	blocked.append(Rect2(880, 620, 96, 300))  # стежка від хвіртки городу до дороги
 	# дерева і кущі всередині
 	_scatter(70, func(p): _tree(p), 40.0)
 	_scatter(45, func(p): _add_prop("res://assets/bush.png", p, 27, Vector2(30, 8)), 24.0)
@@ -402,8 +417,9 @@ func _add_prop(tex_path: String, pos: Vector2, foot_y: int, collider: Vector2) -
 	entities.add_child(body)
 	return body
 
-func _add_wall(r: Rect2) -> void:
+func _add_wall(r: Rect2, layer := 1) -> void:
 	var body := StaticBody2D.new()
+	body.collision_layer = layer
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = r.size
