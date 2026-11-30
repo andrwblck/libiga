@@ -48,6 +48,12 @@ func _ready() -> void:
 	music.finished.connect(music.play)  # по колу
 	add_child(music)
 
+func _exit_tree() -> void:
+	# зупиняємо звук перед виходом, щоб рушій коректно звільнив аудіо
+	music.stop()
+	for p in _players:
+		p.stop()
+
 # ---------------------------------------------------------------- звук
 ## Програти звук. at — де він лунає у світі (тихіше, якщо далеко від героя).
 func sfx(sound: String, at: Vector2 = Vector2.INF) -> void:

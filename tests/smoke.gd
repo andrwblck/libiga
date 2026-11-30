@@ -17,9 +17,9 @@ func _ready() -> void:
 	menu._on_sound()
 	assert(Game.sound_on != was, "кнопка звуку не працює")
 	menu._on_sound()
+	print("меню: ok, кнопок ", menu.main_box.get_child_count())
 	menu.queue_free()
 	await frames(2)
-	print("меню: ok, кнопок ", menu.main_box.get_child_count())
 
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
