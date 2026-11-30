@@ -36,7 +36,7 @@ https://andrwblck.github.io/libiga/
 assets/   PNG-спрайти 16x16 (заміни на свої, зберігаючи розмір)
 scenes/   main, player, slime, npc, coin
 scripts/  game.gd (глобальний стан), player, slime, npc, coin, ui, main
-tools/    gen_sprites.py — генерує плейсхолдер-графіку
+tools/    gen_sprites.py — тайли, вороги, NPC; gen_hero.py — спрайт героя (16x24)
 ```
 
 ## Як змінювати

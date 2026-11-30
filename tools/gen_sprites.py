@@ -127,7 +127,6 @@ def heart():
     img.save(os.path.join(OUT, "heart.png"))
 
 os.makedirs(OUT, exist_ok=True)
-sheet("player.png", SHIRT, HAIR)
 sheet("npc.png", (172, 50, 50, 255), (203, 219, 252, 255))
 slime(); tiles(); coin(); sword(); heart()
 print("ok")
