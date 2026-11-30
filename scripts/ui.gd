@@ -379,12 +379,21 @@ func car_menu() -> void:
 	Menu._style(t, 14, Color("fbe14a"), 4)
 	v.add_child(t)
 	_pause_button(v, "Завантажити", _on_car_load)
+	var go := _pause_button(v, "В дорогу (%d)" % Game.cargo_count(), _on_car_go)
+	go.disabled = Game.cargo_count() == 0
 	_pause_button(v, "Назад", close_panels)
 	car_panel.add_child(v)
 	_open_panel(car_panel)
 	_center(car_panel)
 	Game.sfx("click")
 	v.get_child(1).grab_focus()
+
+func _on_car_go() -> void:
+	car_panel.hide()
+	Game.sfx("click")
+	if not Game.start_drive():
+		Game.show_toast("Кузов порожній — спершу завантаж речі")
+		Game.call_deferred("end_dialogue")
 
 func _on_car_load() -> void:
 	Game.sfx("click")

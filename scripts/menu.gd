@@ -65,10 +65,10 @@ func _ready() -> void:
 	v.add_child(txt)
 	var tut := HBoxContainer.new()
 	tut.add_theme_constant_override("separation", 4)
-	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Стрім", "stream"]]:
+	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Стрім", "stream"], ["Дорога", "drive"]]:
 		var b := Button.new()
 		b.text = pair[0]
-		b.custom_minimum_size = Vector2(84, 20)
+		b.custom_minimum_size = Vector2(66, 20)
 		_style_button(b)
 		b.add_theme_font_size_override("font_size", 10)
 		b.pressed.connect(Game.tutorial.open.bind(pair[1]))

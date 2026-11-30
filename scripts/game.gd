@@ -111,6 +111,42 @@ func load_into_car(home_index: int) -> bool:
 	inventory_changed.emit()
 	return true
 
+# ---------------------------------------------------------------- поїздка «В дорогу»
+var delivered_total := 0
+
+func cargo_count() -> int:
+	return CAR_SLOTS - car_slots.count("")
+
+func start_drive() -> bool:
+	if cargo_count() == 0:
+		return false
+	save_game()
+	playing = false
+	in_dialogue = false
+	get_tree().change_scene_to_file("res://scenes/drive.tscn")
+	return true
+
+## Записує результат поїздки: довезене — віддали військовим, втрачене — пропало; кузов порожній
+func store_drive_result(delivered: Array) -> void:
+	car_slots.fill("")
+	delivered_total += delivered.size()
+	reputation = mini(100, reputation + delivered.size() * 2)
+	hour = minf(hour + 2.0, 23.5)
+	var data := load_save()
+	data["version"] = SAVE_VERSION
+	data["car_slots"] = car_slots
+	data["delivered_total"] = delivered_total
+	data["reputation"] = reputation
+	data["hour"] = hour
+	_write_save(data)
+
+func finish_drive(delivered: Array) -> void:
+	store_drive_result(delivered)
+	continue_game()
+
+func finish_drive_abort() -> void:
+	continue_game()  # нічого не змінилось — вантаж лишився в машині
+
 func unload_slot(slot: int) -> void:
 	if car_slots[slot] != "":
 		home_items.append(car_slots[slot])
@@ -140,7 +176,7 @@ var music_on := true   # тільки музика
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
 	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw",
-	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak"]
+	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak", "boom"]
 const HEAR_DIST := 360.0  # далі цієї відстані від героя звук не чути
 
 var _streams := {}
@@ -265,6 +301,7 @@ func save_game() -> void:
 		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
 		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
 		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots,
+		"delivered_total": delivered_total,
 		"world": world.save_state(),
 	}
 	_write_save(data)
@@ -326,6 +363,7 @@ func apply_save(data: Dictionary) -> void:
 	mice_caught = int(data.get("mice_caught", 0))
 	reputation = int(data.get("reputation", 50))
 	bank = int(data.get("bank", 0))
+	delivered_total = int(data.get("delivered_total", 0))
 	orders = []
 	for o in data.get("orders", []):
 		orders.append({"item": o["item"], "arrive": float(o["arrive"])})

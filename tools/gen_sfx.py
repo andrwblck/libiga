@@ -127,6 +127,8 @@ def sfx():
     save("plant", cat(env(noise(0.05, 3), 0.002, 2) * 0.6, note(hz("C5"), 0.06, duty=0.25), note(hz("G5"), 0.08, duty=0.25, decay=1.5)), 0.35)
     save("sleep", cat(*[note(hz(n), 0.22, kind="tri", vol=0.8, decay=0.7) for n in ["E5", "C5", "G4", "C5"]], note(hz("E5"), 0.6, kind="tri", decay=1.5)), 0.45)
     save("squeak", cat(env(square(sweep(1800, 2600, 0.07), 0.07, 0.25), 0.002, 0.5), env(square(sweep(2400, 1600, 0.06), 0.06, 0.25), 0.002, 1)), 0.3)
+    boom = mix(env(noise(0.7, 6), 0.002, 1.6), env(square(sweep(120, 30, 0.5), 0.5, 0.5), 0.002, 1.2) * 0.6)
+    save("boom", boom, 0.6)
     save("click", note(hz("C6"), 0.04, duty=0.25, decay=2), 0.3)
     save("talk", note(hz("G5"), 0.035, duty=0.5, decay=2), 0.22)
     save("quest", cat(*[note(hz(n), 0.1, duty=0.5, decay=0.5) for n in ["G4", "C5", "E5", "G5", "E5"]], note(hz("C6"), 0.45, duty=0.5, decay=1.2)), 0.38)

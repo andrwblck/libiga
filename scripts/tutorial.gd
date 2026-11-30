@@ -45,6 +45,10 @@ const PAGES := {
 		{"title": "Миші-злодюжки", "demo": "mice",
 			"text": "Миші вилазять з нір і крадуть урожай. Кидай банку: ПРОБІЛ (на телефоні — КИНУТИ). Влучив — вкрадене повертається і випадає монета. Від героя миші тікають — цілься здалеку."},
 	],
+	"drive": [
+		{"title": "В дорогу · довези вантаж", "demo": "drive",
+			"text": "Ліво / право (A/D, стрілки або торкнись лівої / правої половини екрана) — зміна смуги. Об'їжджай міни: наїхав — частина вантажу пропаде (його видно крізь скло кузова). Їхати хвилину, швидкість росте. Довези — і наші скажуть дякую!"},
+	],
 	"stream": [
 		{"title": "Стрім · модерація чату", "demo": "stream",
 			"text": "Хапай коментар у чаті й ПЕРЕТЯГУЙ: зеленуватий (нормальний) — на ЛАЙК, червонуватий (токсичний) — на БАН."},
@@ -208,6 +212,7 @@ func _draw_demo() -> void:
 		"mice": _demo_mice()
 		"stream": _demo_stream()
 		"speed": _demo_speed()
+		"drive": _demo_drive()
 	demo.draw_rect(Rect2(Vector2.ZERO, w), Color(1, 1, 1, 0.3), false, 1.0)
 
 func _water_scene() -> void:
@@ -390,6 +395,29 @@ func _demo_stream() -> void:
 		_chat_msg(Rect2(pos, Vector2(98, 18)), phase == 0)
 		_hand(pos + Vector2(40, 10), p > 0.0 and p < 1.0)
 	_arrow(Vector2(200, 30), Vector2(160, 46), Color(1, 1, 1, 0.35))
+
+func _demo_drive() -> void:
+	var font := demo.get_theme_default_font()
+	demo.draw_rect(Rect2(0, 0, 320, 28), Color("b8cce6"))
+	demo.draw_rect(Rect2(0, 28, 320, 68), Color("e6edf6"))
+	demo.draw_colored_polygon(PackedVector2Array([Vector2(150, 28), Vector2(170, 28), Vector2(290, 96), Vector2(30, 96)]), Color("55575f"))
+	for k in 5:  # розділова, що біжить на нас
+		var p := fmod(t * 1.6 + k * 0.2, 1.0)
+		var y := 28.0 + 68.0 * p * p
+		demo.draw_rect(Rect2(159 - p * 2, y, 2 + p * 4, 2 + p * 6), Color("f4f0d8"))
+	var cyc := fmod(t, 3.0)
+	var lane := -1.0 if cyc > 1.2 else 1.0          # машина перескакує зі смуги, де міна
+	var mine_p := clampf(cyc / 1.6, 0.0, 1.0)
+	var my := 28.0 + 68.0 * mine_p * mine_p
+	var mx := 160.0 + 60.0 * mine_p * mine_p
+	var ms := 6.0 + 22.0 * mine_p * mine_p
+	if cyc < 1.8:
+		demo.draw_texture_rect(load("res://assets/mine.png"), Rect2(mx - ms / 2.0, my - ms / 3.0, ms, ms / 2.0), false)
+	var car_x := 160.0 + lane * 60.0
+	demo.draw_texture_rect(load("res://assets/pickup_rear.png"), Rect2(car_x - 28, 58, 56, 38), false)
+	_key(Vector2(24, 60), "<", lane < 0.0 and cyc < 1.5)
+	_key(Vector2(296, 60), ">", false)
+	demo.draw_string(font, Vector2(8, 16), "об'їжджай міни!", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c0302c"))
 
 func _demo_speed() -> void:
 	var font := demo.get_theme_default_font()

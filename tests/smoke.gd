@@ -419,6 +419,40 @@ func _ready() -> void:
 	assert(Array(saved["car_slots"]).count("armor") == 1 and Array(saved["car_slots"]).count("boots") == 1, "пікап не зберігся")
 	print("онлайн-магазин і пікап: ok, банка ", Game.money(Game.bank))
 
+	# 11. поїздка «В дорогу»
+	Game.car_slots.fill("")
+	for i in 6:
+		Game.car_slots[i] = ["armor", "boots", "wheel", "mavic", "tyre", "armor"][i]
+	var drive = load("res://scenes/drive.tscn").instantiate()
+	add_child(drive)
+	await frames(3)
+	assert(drive.cargo.size() == 6, "вантаж не потрапив у поїздку")
+	drive.mine_timer = 99999.0
+	drive.lane_target = 1.0
+	drive.lane_pos = 1.0
+	drive.objects.append({"kind": "mine", "d": 1.4, "x": 1.0, "hit": false})
+	await frames(40)
+	assert(drive.cargo.size() < 6, "міна в нашій смузі не зачепила вантаж")
+	var left: int = drive.cargo.size()
+	drive.objects.append({"kind": "mine", "d": 1.4, "x": -1.0, "hit": false})
+	await frames(40)
+	assert(drive.cargo.size() == left, "міна в іншій смузі не мала зачепити")
+	var ev2 := InputEventAction.new()
+	ev2.action = "move_left"
+	ev2.pressed = true
+	drive._unhandled_input(ev2)
+	assert(drive.lane_target == -1.0, "не перемикається смуга")
+	drive.elapsed = drive.DURATION - 0.01
+	await frames(3)
+	assert(drive.state == "win", "поїздка не завершилась перемогою")
+	await frames(30)
+	var dt0: int = Game.delivered_total
+	Game.store_drive_result(drive.cargo)
+	assert(Game.cargo_count() == 0 and Game.delivered_total == dt0 + left, "результат поїздки не записався")
+	print("дорога: ok, довезено ", left, " з 6")
+	drive.queue_free()
+	await frames(2)
+
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()
