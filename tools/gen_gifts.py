@@ -1,6 +1,7 @@
 """Подарунки для шафи (assets/gifts/*.png) — піксельні колекційні речі.
 Запуск: python3 tools/gen_gifts.py   (потрібні pillow; для книг — numpy і opencv-python-headless)
 
+dog_books.png — фігурка нашого пса на стосі книжок з клешнею краба в зубах.
 book_*.png — книги: обкладинка вирізається з фото (tools/gift_refs/*.jpg, кути задані в BOOKS),
 вирівнюється, зменшується до 38x48 і переводиться в обмежену палітру; назви — піксельним шрифтом; зліва корінець.
 
@@ -173,6 +174,66 @@ def woody_pop():
     return out
 
 
+def dog_on_books():
+    """Фігурка нашого чау-чау (кадр «сидить» зі спрайту пса в грі) на стосі з трьох книжок,
+    у зубах — червона клешня краба."""
+    dog_sheet = Image.open(os.path.join(os.path.dirname(OUT), "dog.png")).convert("RGBA")
+    d = dog_sheet.crop((7 * 40, 0, 8 * 40, 34))
+    d = d.crop(d.getbbox())
+    W, H = 40, d.height + 15
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    # стос книжок: синя, червона, синя — корінцями до нас, з краєм сторінок
+    books = [((60, 104, 196), 3, 34), ((206, 52, 40), 5, 31), ((70, 118, 212), 4, 32)]  # знизу вгору
+    y = H - 1
+    for col, x0, w in books:
+        top = y - 4
+        rect(im, x0, top + 1, x0 + w - 1, y, (*col, 255))
+        rect(im, x0, top, x0 + w - 1, top, (236, 228, 206, 255))           # сторінки зверху
+        rect(im, x0, y, x0 + w - 1, y, tuple(int(c * 0.6) for c in col) + (255,))
+        rect(im, x0 + 4, top + 2, x0 + 11, top + 2, (240, 220, 140, 255))  # назва на корінці
+        rect(im, x0 + w - 3, top + 1, x0 + w - 1, y - 1, tuple(min(255, int(c * 1.25)) for c in col) + (255,))
+        y = top - 1
+    # пес сидить на верхній книжці
+    dx = 4
+    im.alpha_composite(d, (dx, y + 2 - d.height))
+    # клешня в зубах: шукаємо морду — найправіший піксель у верхній половині пса
+    best = None
+    for yy in range(d.height // 3, d.height * 2 // 3):
+        for xx in range(d.width - 1, -1, -1):
+            if d.getpixel((xx, yy))[3] > 0:
+                if best is None or xx > best[0]:
+                    best = (xx, yy)
+                break
+    mx, my = dx + best[0] - 1, y + 2 - d.height + best[1] + 2
+    CL, CL_D, CL_L = (214, 40, 30, 255), (150, 20, 18, 255), (246, 96, 70, 255)
+    rect(im, mx - 2, my, mx + 4, my + 2, CL)                               # основа клешні
+    rect(im, mx - 2, my + 2, mx + 4, my + 2, CL_D)
+    rect(im, mx + 5, my - 2, mx + 7, my - 1, CL)                           # верхній «палець»
+    px(im, mx + 8, my - 1, CL)
+    rect(im, mx + 5, my + 2, mx + 7, my + 3, CL)                           # нижній «палець»
+    px(im, mx + 8, my + 3, CL_D)
+    px(im, mx + 5, my, CL); px(im, mx + 5, my + 1, CL)
+    px(im, mx, my, CL_L); px(im, mx + 1, my, CL_L); px(im, mx + 6, my - 2, CL_L)
+    # контур тільки навколо клешні і книжок (пес уже з контуром)
+    mask = [[im.getpixel((x, y2))[3] > 0 for x in range(W)] for y2 in range(H)]
+    out = im.copy()
+    for y2 in range(H):
+        for x in range(W):
+            if not mask[y2][x]:
+                if any(0 <= x + a < W and 0 <= y2 + b < H and mask[y2 + b][x + a]
+                       and im.getpixel((x + a, y2 + b))[:3] in (CL[:3], CL_D[:3], CL_L[:3])
+                       for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    out.putpixel((x, y2), INK)
+    for (col, x0, w), yy in zip(books, (H - 1, H - 6, H - 11)):            # контур книжок
+        for x in range(x0 - 1, x0 + w + 1):
+            if out.getpixel((x, yy + 1 if yy + 1 < H else yy))[3] == 0:
+                pass
+        rect(out, x0 - 1, yy - 4, x0 - 1, yy, INK)
+        rect(out, x0 + w, yy - 4, x0 + w, yy, INK)
+    rect(out, books[0][1], H - 1, books[0][1] + books[0][2] - 1, H - 1, INK)
+    return out
+
+
 REFS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gift_refs")
 CW, CH = 38, 48          # обкладинка в пікселях гри
 
@@ -300,6 +361,7 @@ def book(name, pts, spine_col, title):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     woody_pop().save(os.path.join(OUT, "woody_pop.png"))
+    dog_on_books().save(os.path.join(OUT, "dog_books.png"))
     for name, (pts, col, title) in BOOKS.items():
         book(name, pts, col, title).save(os.path.join(OUT, name + ".png"))
     print("ok")
