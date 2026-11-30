@@ -115,7 +115,11 @@ func _style(l: Label, size: int, col: Color) -> void:
 func chat_rect() -> Rect2:
 	var sz := get_viewport_rect().size
 	var r := Rect2(to_screen(CHAT_AT.position), CHAT_AT.size * stage.scale.x)
-	return r.intersection(Rect2(Vector2(4, 4), sz - Vector2(8, 8)))
+	r = r.intersection(Rect2(Vector2(4, 4), sz - Vector2(8, 8)))
+	if r.size.x < 110 or r.size.y < 120:
+		# монітор вилазить за край екрана (вузький/квадратний екран) — звичайна панель праворуч
+		r = Rect2(sz.x - 134, 6, 128, sz.y - 12)
+	return r
 
 func msg_w() -> float:
 	return chat_rect().size.x - 8.0

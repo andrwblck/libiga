@@ -332,7 +332,9 @@ func _ready() -> void:
 	print("стрім: лайк/бан ok")
 	# перетягування мишкою/пальцем: токсичний коментар — на БАН
 	var toxic = stream.spawn_message(false)
+	print("стрім: токсик створено")
 	await frames(30)
+	print("стрім: токсик у чаті ", toxic["pos"])
 	var start: Vector2 = toxic["pos"] + Vector2(20, 10)
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
@@ -340,22 +342,29 @@ func _ready() -> void:
 	ev.position = start
 	stream._input(ev)
 	assert(stream.dragging == toxic, "коментар не береться")
+	print("стрім: взяв коментар")
 	var mv := InputEventMouseMotion.new()
 	mv.position = stream.ban_center() + Vector2(20, 10) - Vector2(stream.msg_w(), stream.MSG_H) / 2.0  # центр коментаря над кнопкою
 	stream._input(mv)
+	print("стрім: тягну")
+	await frames(2)
 	var rel := InputEventMouseButton.new()
 	rel.button_index = MOUSE_BUTTON_LEFT
 	rel.pressed = false
 	rel.position = mv.position
 	var g10: int = Game.gold
 	stream._input(rel)
+	print("стрім: відпустив")
 	assert(Game.gold == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
 	# пропущений токсик
+	await frames(2)
+	print("стрім: після перетягування")
 	var rep0: int = Game.reputation
 	var missed = stream.spawn_message(false)
 	missed["age"] = 999.0
 	await frames(2)
 	assert(Game.reputation == rep0 - stream.MISSED_TOXIC_REP, "пропущений токсик без штрафу")
+	print("стрім: пропущений токсик ok")
 	Game.store_stream_result()
 	assert(int(Game.load_save().get("reputation", -1)) == Game.reputation, "репутація не збереглась")
 	stream.queue_free()
