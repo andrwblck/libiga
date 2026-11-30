@@ -35,7 +35,7 @@ func setup(diff: float, icon_frame: int) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2(400, 30)
+	position = Vector2(get_viewport_rect().size.x - 98, 30)
 	size = Vector2(62, TRACK_H + 46)
 	zone_y = TRACK_H - zone_h
 	fish_y = TRACK_H * 0.5

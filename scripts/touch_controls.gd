@@ -2,13 +2,15 @@ extends Control
 ## Сенсорне керування для телефонів: джойстик (ліва половина екрана) і кнопки праворуч.
 ## На ПК без сенсорного екрана — сховано.
 
-const JOY_HOME := Vector2(66, 204)
+# позиції рахуються від країв екрана (_layout), бо екран буває ширший за 16:9
+const EDGE_X := 18.0  # відступ від бокових країв — під «чубчик» iPhone
+var JOY_HOME := Vector2(66, 204)
 const JOY_RADIUS := 33.0
-const ATTACK_POS := Vector2(435, 216)
-const TALK_POS := Vector2(393, 174)
-const FULL_POS := Vector2(459, 18)
-const PAUSE_POS := Vector2(429, 18)
-const SEED_POS := Vector2(352, 230)
+var ATTACK_POS := Vector2(435, 216)
+var TALK_POS := Vector2(393, 174)
+var FULL_POS := Vector2(459, 18)
+var PAUSE_POS := Vector2(429, 18)
+var SEED_POS := Vector2(352, 230)
 const BTN_RADIUS := 21.0
 
 var joy_touch := -1
@@ -16,7 +18,22 @@ var joy_center := JOY_HOME
 var joy_knob := JOY_HOME
 var pressed := {}  # індекс дотику -> назва дії
 
+func _layout() -> void:
+	var s := get_viewport_rect().size
+	JOY_HOME = Vector2(66 + EDGE_X, s.y - 66)
+	ATTACK_POS = Vector2(s.x - 45 - EDGE_X, s.y - 54)
+	TALK_POS = Vector2(s.x - 87 - EDGE_X, s.y - 96)
+	SEED_POS = Vector2(s.x - 128 - EDGE_X, s.y - 40)
+	FULL_POS = Vector2(s.x - 21 - EDGE_X, 18)
+	PAUSE_POS = Vector2(s.x - 51 - EDGE_X, 18)
+	if joy_touch == -1:
+		joy_center = JOY_HOME
+		joy_knob = JOY_HOME
+	queue_redraw()
+
 func _ready() -> void:
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = DisplayServer.is_touchscreen_available()
@@ -43,7 +60,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_press(e.index, "attack")
 		elif e.position.distance_to(TALK_POS) < BTN_RADIUS + 4:
 			_press(e.index, "interact")
-		elif e.position.x < 240 and joy_touch == -1:
+		elif e.position.x < get_viewport_rect().size.x / 2 and joy_touch == -1:
 			joy_touch = e.index
 			joy_center = e.position
 			_move_knob(e.position)
@@ -89,6 +106,10 @@ func _set_axis(neg: String, pos: String, value: float) -> void:
 		Input.action_release(pos)
 
 func _toggle_fullscreen() -> void:
+	if OS.has_feature("web_ios"):
+		# Safari на iPhone не дає сайтам повний екран — тільки як застосунок з початкового екрана
+		Game.show_toast("iPhone: Поділитися → «На початковий екран» — і гра буде на весь екран")
+		return
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:

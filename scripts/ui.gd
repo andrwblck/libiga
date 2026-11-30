@@ -110,8 +110,21 @@ func _ready() -> void:
 	Game.fish_changed.connect(_on_fish_changed)
 	Game.inventory_changed.connect(_on_inventory_changed)
 	_on_inventory_changed()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	Game.toast.connect(_on_toast)
 	Game.dialogue_started.connect(_on_dialogue_started)
+
+## Розкладка під реальний розмір екрана (на широких телефонах він ширший за 480)
+func _layout() -> void:
+	var s := get_viewport().get_visible_rect().size
+	clock_label.position = Vector2(s.x - 196, 4)
+	fade.size = s
+	toast_label.position = Vector2(40, 40)
+	toast_label.size = Vector2(s.x - 80, 20)
+	dialogue_panel.position = Vector2((s.x - 270) / 2.0, s.y - 80)
+	pause_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 65)
+	shop.position = Vector2((s.x - 340) / 2.0, 22)
 
 # ---------------------------------------------------------------- город: HUD
 func _process(_delta: float) -> void:

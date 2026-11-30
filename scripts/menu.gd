@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	# вікно з керуванням
 	help_panel.add_theme_stylebox_override("panel", panel_style())
-	help_panel.position = Vector2(60, 40)
+	help_panel.position = Vector2((get_viewport_rect().size.x - 360) / 2.0, 40)
 	help_panel.custom_minimum_size = Vector2(360, 190)
 	var v := VBoxContainer.new()
 	var txt := Label.new()
