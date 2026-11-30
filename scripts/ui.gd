@@ -245,7 +245,7 @@ func _build_house_menu() -> void:
 	var t := Label.new()
 	t.text = "Вдома"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Menu._style(t, 14, Color("fbe14a"))
+	Menu._style(t, 14, Color("fbe14a"), 4)
 	v.add_child(t)
 	_pause_button(v, "Стрімити (+гроші)", _on_house_stream)
 	_pause_button(v, "Спати", _on_house_sleep)
