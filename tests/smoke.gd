@@ -311,19 +311,25 @@ func _ready() -> void:
 	assert(ui9.house_panel.visible and Game.in_dialogue, "меню хати не відкрилось")
 	ui9.close_house_menu()
 	await frames(2)
+	print("стрім: створюю сцену")
 	var stream = load("res://scenes/stream.tscn").instantiate()
+	print("стрім: додаю в дерево")
 	add_child(stream)
+	print("стрім: чекаю кадри")
 	await frames(3)
+	print("стрім: сцена живе, чат ", stream.chat_rect(), " лайк ", stream.like_center(), " бан ", stream.ban_center())
 	stream.spawn_timer = 99999.0
 	stream.donate_timer = 99999.0
 	var g9: int = Game.gold
 	Game.reputation = 50
 	var good = stream.spawn_message(true)
+	print("стрім: коментар є")
 	stream.judge(good, true)
 	assert(Game.gold == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав монет")
 	var bad = stream.spawn_message(false)
 	stream.judge(bad, true)
 	assert(Game.reputation == 51 - stream.WRONG_REP and stream.combo == 0, "лайк токсика мав зняти репутацію")
+	print("стрім: лайк/бан ok")
 	# перетягування мишкою/пальцем: токсичний коментар — на БАН
 	var toxic = stream.spawn_message(false)
 	await frames(30)
