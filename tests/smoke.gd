@@ -566,35 +566,35 @@ func _ready() -> void:
 	ui12.house_menu()
 	ui12._on_house_wardrobe()
 	await frames(2)
-	var wr = ui12.wardrobe
-	assert(wr.visible and not ui12.house_panel.visible and ui12.modal_open(), "шафа не відкрилась")
-	assert(wr.max_scroll() > 0.0, "шафу нема куди гортати")
-	var tyre_i: int = wr.ITEMS.find("tyre")
-	var tap_at: Vector2 = wr._cell_rect(tyre_i).get_center()
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = tap_at
-	wr._gui_input(press)
-	var up := press.duplicate()
-	up.pressed = false
-	wr._gui_input(up)
-	assert(wr.selected == tyre_i and wr._info("tyre").begins_with("Вдома: 2"), "торкання не вибрало шину")
-	wr._gui_input(press)
-	var mv := InputEventMouseMotion.new()
-	mv.relative = Vector2(0, -120)
-	mv.position = tap_at + Vector2(0, -120)
-	wr._gui_input(mv)
-	wr._gui_input(up)
+	var w_wr = ui12.wardrobe
+	assert(w_wr.visible and not ui12.house_panel.visible and ui12.modal_open(), "шафа не відкрилась")
+	assert(w_wr.max_scroll() > 0.0, "шафу нема куди гортати")
+	var w_tyre_i: int = w_wr.ITEMS.find("tyre")
+	var w_tap_at: Vector2 = w_wr._cell_rect(w_tyre_i).get_center()
+	var w_press := InputEventMouseButton.new()
+	w_press.button_index = MOUSE_BUTTON_LEFT
+	w_press.pressed = true
+	w_press.position = w_tap_at
+	w_wr._gui_input(w_press)
+	var w_up := w_press.duplicate()
+	w_up.pressed = false
+	w_wr._gui_input(w_up)
+	assert(w_wr.selected == w_tyre_i and w_wr._info("tyre").begins_with("Вдома: 2"), "торкання не вибрало шину")
+	w_wr._gui_input(w_press)
+	var w_mv := InputEventMouseMotion.new()
+	w_mv.relative = Vector2(0, -120)
+	w_mv.position = w_tap_at + Vector2(0, -120)
+	w_wr._gui_input(w_mv)
+	w_wr._gui_input(w_up)
 	await frames(2)
-	assert(wr.scroll > 50.0 and wr.selected == tyre_i, "шафа не гортається пальцем")
-	wr.close()
+	assert(w_wr.scroll > 50.0 and w_wr.selected == w_tyre_i, "шафа не гортається пальцем")
+	w_wr.close()
 	await frames(2)
-	assert(not wr.visible and ui12.house_panel.visible, "з шафи не повертається в меню хати")
+	assert(not w_wr.visible and ui12.house_panel.visible, "з шафи не повертається в меню хати")
 	ui12.close_house_menu()
 	await frames(3)
 	Game.home_items = []
-	print("шафа: ok, прокрутка ", int(wr.scroll), " з ", int(wr.max_scroll()))
+	print("шафа: ok, прокрутка ", int(w_wr.scroll), " з ", int(w_wr.max_scroll()))
 	print("аудит: ok")
 
 	# 5. пауза
