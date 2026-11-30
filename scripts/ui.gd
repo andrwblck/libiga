@@ -17,6 +17,7 @@ var line_index := 0
 var speaker := ""
 
 func _ready() -> void:
+	add_to_group("ui")
 	hearts.position = Vector2(4, 4)
 	hearts.add_theme_constant_override("separation", 0)
 	add_child(hearts)

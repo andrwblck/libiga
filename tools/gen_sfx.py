@@ -117,6 +117,7 @@ def sfx():
     save("fail", cat(note(hz("E4"), 0.12, duty=0.5), note(hz("C4"), 0.3, duty=0.5, decay=1.5)), 0.38)
     save("pickup", cat(env(square(sweep(200, 700, 0.12), 0.12, 0.5), 0.002, 0.4), note(hz("E5"), 0.1, duty=0.25)), 0.38)
     save("putdown", env(square(sweep(600, 160, 0.16), 0.16, 0.5), 0.002, 0.8), 0.38)
+    save("reel", cat(*[cat(env(noise(0.012, 1), 0.0005, 2) * 0.8, silence(0.025)) for _ in range(3)]), 0.3)
     save("click", note(hz("C6"), 0.04, duty=0.25, decay=2), 0.3)
     save("talk", note(hz("G5"), 0.035, duty=0.5, decay=2), 0.22)
     save("quest", cat(*[note(hz(n), 0.1, duty=0.5, decay=0.5) for n in ["G4", "C5", "E5", "G5", "E5"]], note(hz("C6"), 0.45, duty=0.5, decay=1.2)), 0.38)

@@ -8,13 +8,14 @@ signal toast(text: String)
 signal dialogue_started(speaker: String, lines: PackedStringArray)
 signal dialogue_finished
 
-## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага)
+## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
+## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
 const CATCH := [
-	{"name": "Карась", "frame": 0, "value": 5, "weight": 45},
-	{"name": "Окунь", "frame": 1, "value": 8, "weight": 28},
-	{"name": "Щука", "frame": 2, "value": 20, "weight": 12},
-	{"name": "Сом", "frame": 3, "value": 50, "weight": 4},
-	{"name": "Старий кросівок", "frame": 4, "value": 0, "weight": 11},
+	{"name": "Карась", "frame": 0, "value": 5, "weight": 45, "difficulty": 0.25},
+	{"name": "Окунь", "frame": 1, "value": 8, "weight": 28, "difficulty": 0.45},
+	{"name": "Щука", "frame": 2, "value": 20, "weight": 12, "difficulty": 0.75},
+	{"name": "Сом", "frame": 3, "value": 50, "weight": 4, "difficulty": 0.95},
+	{"name": "Старий кросівок", "frame": 4, "value": 0, "weight": 11, "difficulty": 0.1},
 ]
 
 var gold := 0
@@ -25,7 +26,7 @@ var sound_on := true
 
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
-	"pickup", "putdown", "quest", "slime_die", "splash", "talk", "throw"]
+	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw"]
 const HEAR_DIST := 360.0  # далі цієї відстані від героя звук не чути
 
 var _streams := {}

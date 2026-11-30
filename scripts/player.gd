@@ -21,11 +21,12 @@ const HAND := Vector2(9, -18)       # права рука стоячого ге�
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
 const JAR := preload("res://scripts/jar.gd")
+const MINIGAME := preload("res://scripts/fishing_minigame.gd")
 const BOBBER_TEX := preload("res://assets/bobber.png")
 const FISH_TEX := preload("res://assets/fish.png")
 const ROD_TEX := preload("res://assets/rod.png")
 
-enum Fishing { NONE, CASTING, WAITING, BITE, REELING }
+enum Fishing { NONE, CASTING, WAITING, BITE, FIGHT, REELING }
 # кути вудки (радіани, 0 — вертикально вгору, + — вперед)
 const ROD_REST := 0.75
 const ROD_BACK := -1.5
@@ -47,6 +48,8 @@ var fish_timer := 0.0
 var bobber: Sprite2D
 var fishing_line: Line2D
 var bobber_spot := Vector2.ZERO
+var hooked := {}       # що сидить на гачку (запис з Game.CATCH)
+var minigame = null    # міні-гра виважування, поки йде боротьба
 var alert := Label.new()
 var catch_icon := Sprite2D.new()
 var rod := Node2D.new()
@@ -253,6 +256,13 @@ func _update_fishing(delta: float) -> void:
 			alert.show()
 			Game.sfx("bite")
 			_splash(bobber_spot)
+	elif fishing == Fishing.FIGHT:
+		# вудка гнеться і смикається, поплавок водить під водою
+		var pull := 0.0
+		if is_instance_valid(minigame):
+			pull = 0.25 if minigame.holding else 0.05
+		rod_angle = ROD_REST - pull + sin(t * 30.0) * 0.06
+		bobber.position = bobber_spot + Vector2(sin(t * 3.1) * 6.0, 4 + cos(t * 2.3) * 3.0)
 	elif fishing == Fishing.BITE:
 		fish_timer -= delta
 		bobber.position = bobber_spot + Vector2(sin(t * 25.0) * 1.5, 4)  # поплавок тоне
@@ -271,11 +281,32 @@ func _update_fishing(delta: float) -> void:
 
 func _reel_in() -> void:
 	if fishing == Fishing.BITE:
-		_reel(true)
+		_hook()
 	elif fishing == Fishing.WAITING:
 		Game.show_toast("Змотав вудку")
 		Game.sfx("click")
 		_reel(false)
+
+## Підсічка вдалась — починається виважування
+func _hook() -> void:
+	fishing = Fishing.FIGHT
+	alert.hide()
+	hooked = Game.roll_catch()
+	minigame = MINIGAME.new()
+	minigame.setup(hooked["difficulty"], hooked["frame"])
+	minigame.finished.connect(_on_fight_done)
+	var ui := get_tree().get_first_node_in_group("ui")
+	(ui if ui else get_parent()).add_child(minigame)
+	Game.show_toast("Підсік! Тримай рибу в зеленій зоні")
+
+func _on_fight_done(success: bool) -> void:
+	minigame = null
+	if fishing != Fishing.FIGHT:
+		return
+	if not success:
+		Game.show_toast("Риба зірвалась...")
+		Game.sfx("fail")
+	_reel(success)
 
 func _reel(caught: bool) -> void:
 	fishing = Fishing.REELING
@@ -295,7 +326,8 @@ func _finish_reel(caught: bool) -> void:
 	_stop_fishing()
 	if not caught:
 		return
-	var item := Game.roll_catch()
+	var item := hooked if not hooked.is_empty() else Game.roll_catch()
+	hooked = {}
 	Game.add_catch(item)
 	if item["value"] > 0:
 		Game.sfx("catch")
@@ -308,6 +340,9 @@ func _finish_reel(caught: bool) -> void:
 func _stop_fishing() -> void:
 	fishing = Fishing.NONE
 	alert.hide()
+	if is_instance_valid(minigame):
+		minigame.queue_free()
+	minigame = null
 	rod.hide()
 	if bobber:
 		bobber.queue_free()
