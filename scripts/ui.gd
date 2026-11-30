@@ -8,6 +8,7 @@ var fish_label := Label.new()
 var toast_label := Label.new()
 var toast_panel := PanelContainer.new()  # підказка з фоном (щоб не зливалась з HUD і світом)
 var toast_tween: Tween
+var toast_top := false  # підказка зараз угорі (бо відкрите меню)
 var clock_label := Label.new()
 var seed_label := Label.new()
 var water_label := Label.new()
@@ -158,6 +159,8 @@ func _layout() -> void:
 # ---------------------------------------------------------------- город: HUD
 func _process(_delta: float) -> void:
 	clock_label.text = Game.clock_text()
+	if toast_panel.modulate.a > 0.0 and _toast_on_top() != toast_top:
+		_place_toast()  # відкрилось/закрилось меню — підказка переїжджає
 
 func _on_inventory_changed() -> void:
 	bank_label.text = "Банка: %s" % Game.money(Game.bank)
@@ -540,6 +543,9 @@ func toggle_pause() -> void:
 	pause_panel.visible = p
 	Game.sfx("click")
 	if p:
+		if toast_tween:
+			toast_tween.kill()
+		toast_panel.modulate.a = 0.0  # стара підказка не висить під меню паузи
 		pause_panel.get_child(0).get_child(1).grab_focus()
 
 func _on_pause_sound() -> void:
@@ -583,9 +589,12 @@ func _place_toast() -> void:
 	toast_label.custom_minimum_size = Vector2(w, 0)
 	toast_panel.reset_size()
 	var sz := toast_panel.get_combined_minimum_size()
-	var top := modal_open() or get_tree().get_first_node_in_group("minigame") != null
-	var y := 4.0 if top else s.y - 92.0 - sz.y
+	toast_top = _toast_on_top()
+	var y := 4.0 if toast_top else s.y - 92.0 - sz.y
 	toast_panel.position = Vector2(((s.x - sz.x) / 2.0), y).round()
+
+func _toast_on_top() -> bool:
+	return modal_open() or get_tree().get_first_node_in_group("minigame") != null
 
 ## Чи відкрите вікно, що перекриває гру (тоді сенсорні кнопки ховаються)
 func modal_open() -> bool:
