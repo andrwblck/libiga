@@ -7,6 +7,38 @@ signal fish_changed(count: int, value: int)
 signal toast(text: String)
 signal dialogue_started(speaker: String, lines: PackedStringArray)
 signal dialogue_finished
+signal inventory_changed
+signal day_changed(day: int)
+
+## Город. Справжні сорти, які продають в Україні.
+## days — скільки политих днів до врожаю, seed — ціна насіння, sell — ціна за 1 шт., yield — скільки збираєш,
+## pest — чи любить цю культуру колорадський жук, idx — ряд у assets/crops.png і кадр в іконках
+const CROPS := {
+	"radish": {"idx": 0, "short": "Редиска", "name": "Редиска «18 днів»", "days": 1, "seed": 3, "sell": 5, "yield": 3, "pest": false,
+		"joke": "Обіцяли 18 днів, а вона за ніч вигналась!"},
+	"cucumber": {"idx": 1, "short": "Огірок", "name": "Огірок «Зятьок F1»", "days": 2, "seed": 5, "sell": 6, "yield": 3, "pest": false,
+		"joke": "Зятьок вродив — теща буде задоволена."},
+	"zucchini": {"idx": 2, "short": "Кабачок", "name": "Кабачок «Цукеша»", "days": 3, "seed": 6, "sell": 11, "yield": 2, "pest": false,
+		"joke": "Цукеша! Буде ікра на всю зиму."},
+	"tomato": {"idx": 3, "short": "Помідор", "name": "Помідор «Пузата хата»", "days": 3, "seed": 8, "sell": 12, "yield": 3, "pest": true,
+		"joke": "Пузаті, як і обіцяли на пакетику."},
+	"potato": {"idx": 4, "short": "Картопля", "name": "Картопля «Синеглазка»", "days": 4, "seed": 6, "sell": 7, "yield": 5, "pest": true,
+		"joke": "Синеглазка вродила — колорадам дуля!"},
+	"watermelon": {"idx": 5, "short": "Кавун", "name": "Кавун «Огоньок»", "days": 5, "seed": 15, "sell": 75, "yield": 1, "pest": false,
+		"joke": "Кавун «Огоньок» — солодкий, аж горить!"},
+}
+const CROP_ORDER := ["radish", "cucumber", "zucchini", "tomato", "potato", "watermelon"]
+const CAN_MAX := 12
+const DAY_START := 6.0
+const HOURS_PER_SEC := 18.0 / 240.0  # доба (6:00 → 24:00) триває 4 хвилини
+
+var seeds := {}
+var produce := {}
+var selected_seed := "radish"
+var water := 0
+var day := 1
+var hour := 7.0
+var playing := false  # true, коли йде гра (а не меню)
 
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
@@ -26,7 +58,8 @@ var sound_on := true
 
 const SETTINGS := "user://settings.cfg"
 const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
-	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw"]
+	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw",
+	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep"]
 const HEAR_DIST := 360.0  # далі цієї відстані від героя звук не чути
 
 var _streams := {}
@@ -38,6 +71,7 @@ var audio_enabled := DisplayServer.get_name() != "headless"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # звук і меню працюють і на паузі
+	reset_farm()
 	_setup_inputs()
 	_load_settings()
 	for n in SFX:
@@ -96,6 +130,7 @@ func _load_settings() -> void:
 
 func go_to_menu() -> void:
 	get_tree().paused = false
+	playing = false
 	in_dialogue = false
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
@@ -109,6 +144,7 @@ func _setup_inputs() -> void:
 		"attack": [KEY_SPACE, KEY_J],
 		"interact": [KEY_E, KEY_ENTER],
 		"pause": [KEY_ESCAPE, KEY_P],
+		"next_seed": [KEY_Q, KEY_TAB],
 	}
 	for action in map:
 		if not InputMap.has_action(action):
@@ -117,6 +153,73 @@ func _setup_inputs() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
+
+# ---------------------------------------------------------------- город і час
+func reset_farm() -> void:
+	seeds = {"radish": 4, "cucumber": 3, "zucchini": 2, "tomato": 2}
+	produce = {}
+	selected_seed = "radish"
+	water = 0
+	day = 1
+	hour = 7.0
+
+func _process(delta: float) -> void:
+	if not playing or get_tree().paused or in_dialogue:
+		return
+	hour += delta * HOURS_PER_SEC
+	if hour >= 24.0:
+		show_toast("Опівночі герой заснув просто неба...")
+		new_day()
+
+func new_day() -> void:
+	day += 1
+	hour = DAY_START
+	day_changed.emit(day)
+
+func clock_text() -> String:
+	var h := int(hour)
+	var m := int((hour - h) * 60.0) / 10 * 10
+	return "День %d · %02d:%02d" % [day, h % 24, m]
+
+func cycle_seed() -> void:
+	var have := CROP_ORDER.filter(func(id): return seeds.get(id, 0) > 0)
+	if have.is_empty():
+		show_toast("Насіння нема. Купи у Баби Галі біля городу")
+		return
+	var i := have.find(selected_seed)
+	selected_seed = have[(i + 1) % have.size()]
+	inventory_changed.emit()
+	show_toast("Садитиму: %s (є %d)" % [CROPS[selected_seed]["name"], seeds[selected_seed]])
+
+func add_item(dict_name: String, id: String, n: int) -> void:
+	var d: Dictionary = seeds if dict_name == "seeds" else produce
+	d[id] = d.get(id, 0) + n
+	if d[id] <= 0:
+		d.erase(id)
+	inventory_changed.emit()
+
+func produce_value() -> int:
+	var total := 0
+	for id in produce:
+		total += produce[id] * CROPS[id]["sell"]
+	return total
+
+func sell_produce() -> int:
+	var earned := produce_value()
+	produce.clear()
+	add_gold(earned)
+	inventory_changed.emit()
+	return earned
+
+func buy_seed(id: String) -> bool:
+	var price: int = CROPS[id]["seed"]
+	if gold < price:
+		return false
+	add_gold(-price)
+	add_item("seeds", id, 1)
+	if seeds.get(selected_seed, 0) == 0:
+		selected_seed = id
+	return true
 
 func add_gold(amount: int) -> void:
 	gold += amount
@@ -159,8 +262,16 @@ func end_dialogue() -> void:
 	in_dialogue = false
 	dialogue_finished.emit()
 
+func new_game() -> void:
+	reset_farm()
+	gold = 0
+	fish_count = 0
+	fish_value = 0
+	in_dialogue = false
+
 func restart() -> void:
 	get_tree().paused = false
+	reset_farm()
 	gold = 0
 	fish_count = 0
 	fish_value = 0

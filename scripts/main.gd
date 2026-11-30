@@ -19,6 +19,7 @@ const CAR_POS := Vector2(1540, 610)
 const PLAYER_START := Vector2(1280, 660)
 const NPC_POS := Vector2(1176, 690)
 const DOG_POS := Vector2(1380, 700)
+const BABA_POS := Vector2(992, 690)  # Баба Галя біля хвіртки городу
 const SLIMES := [
 	Vector2(1900, 500), Vector2(2150, 720), Vector2(2300, 1000), Vector2(1850, 1200),
 	Vector2(2050, 1350), Vector2(1100, 1250), Vector2(1460, 1300), Vector2(1300, 1460), Vector2(300, 620),
@@ -28,6 +29,8 @@ var player_scene: PackedScene = load("res://scenes/player.tscn")
 var slime_scene: PackedScene = load("res://scenes/slime.tscn")
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
 var dog_scene: PackedScene = load("res://scenes/dog.tscn")
+var baba_scene: PackedScene = load("res://scenes/baba.tscn")
+var daylight := CanvasModulate.new()
 
 var rng := RandomNumberGenerator.new()
 var tiles: TileMapLayer
@@ -51,10 +54,38 @@ func _ready() -> void:
 	_paint_ground()
 	_build_house()
 	_build_pond()
+	_build_farm()
 	_add_prop("res://assets/car.png", CAR_POS, 70, Vector2(138, 22))
 	_build_nature()
 	_build_borders()
 	_spawn_characters()
+	add_child(daylight)
+	Game.playing = true
+
+# ---------------------------------------------------------------- день і ніч
+func _process(_delta: float) -> void:
+	daylight.color = sky_color(Game.hour)
+
+static func sky_color(h: float) -> Color:
+	var night := Color(0.42, 0.48, 0.78)
+	var dawn := Color(1.0, 0.86, 0.8)
+	var evening := Color(1.0, 0.82, 0.66)
+	if h < 8.0:
+		return dawn.lerp(Color.WHITE, (h - 6.0) / 2.0)
+	if h < 17.0:
+		return Color.WHITE
+	if h < 20.0:
+		return Color.WHITE.lerp(evening, (h - 17.0) / 3.0)
+	return evening.lerp(night, clampf((h - 20.0) / 2.0, 0.0, 1.0))
+
+# ---------------------------------------------------------------- город
+func _build_farm() -> void:
+	_fill(Rect2i(23, 11, 10, 9), T_DIRT)        # земля всередині паркану
+	_fill_path(Rect2i(28, 20, 2, 8))            # стежка від хвіртки до дороги
+	blocked.append(Rect2(690, 300, 420, 430))
+	var farm: Node2D = load("res://scripts/farm.gd").new()
+	add_child(farm)
+	farm.setup(self)
 
 # ---------------------------------------------------------------- земля і стежки
 func _paint_ground() -> void:
@@ -124,6 +155,10 @@ func _build_house() -> void:
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(-36, 20), 30, Vector2(14, 6))
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(36, 20), 30, Vector2(14, 6))
 	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(118, 20), 30, Vector2(14, 6))
+	var door := Marker2D.new()  # тут можна поспати (E біля дверей)
+	door.position = HOUSE_BASE + Vector2(0, 12)
+	door.add_to_group("door")
+	add_child(door)
 	blocked.append(Rect2(HOUSE_BASE.x - 200, HOUSE_BASE.y - 260, 560, 400))
 
 # ---------------------------------------------------------------- ставок
@@ -245,6 +280,9 @@ func _spawn_characters() -> void:
 	var npc := npc_scene.instantiate()
 	npc.position = NPC_POS
 	entities.add_child(npc)
+	var baba := baba_scene.instantiate()
+	baba.position = BABA_POS
+	entities.add_child(baba)
 	var dog := dog_scene.instantiate()
 	dog.position = DOG_POS
 	entities.add_child(dog)

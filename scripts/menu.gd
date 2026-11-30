@@ -46,7 +46,8 @@ func _ready() -> void:
 	txt.text = "КЛАВІАТУРА\n" \
 		+ "  WASD / стрілки — рух\n" \
 		+ "  Пробіл — кинути банку\n" \
-		+ "  E — говорити, рибалити, взяти пса\n" \
+		+ "  E — говорити, рибалити, взяти пса, город\n" \
+		+ "  Q — вибрати насіння\n" \
 		+ "  Esc — пауза\n\n" \
 		+ "ТЕЛЕФОН\n" \
 		+ "  ліва половина екрана — джойстик\n" \
@@ -75,6 +76,7 @@ func _button(text: String, cb: Callable) -> Button:
 
 func _on_play() -> void:
 	Game.sfx("click")
+	Game.new_game()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _on_sound() -> void:

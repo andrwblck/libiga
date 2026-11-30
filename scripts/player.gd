@@ -25,6 +25,12 @@ const MINIGAME := preload("res://scripts/fishing_minigame.gd")
 const BOBBER_TEX := preload("res://assets/bobber.png")
 const FISH_TEX := preload("res://assets/fish.png")
 const ROD_TEX := preload("res://assets/rod.png")
+# інструменти для городу: текстура і точка хвату (де рука)
+const TOOLS := {
+	"hoe": [preload("res://assets/hoe.png"), Vector2(-5, -30)],
+	"can": [preload("res://assets/can.png"), Vector2(-8, -6)],
+	"spray": [preload("res://assets/spray.png"), Vector2(-6, -14)],
+}
 
 enum Fishing { NONE, CASTING, WAITING, BITE, FIGHT, REELING }
 # кути вудки (радіани, 0 — вертикально вгору, + — вперед)
@@ -54,6 +60,10 @@ var alert := Label.new()
 var catch_icon := Sprite2D.new()
 var rod := Node2D.new()
 var carrying_dog = null   # пес на плечах (або null)
+var tool := Node2D.new()      # інструмент у руці (сапа, лійка, обприскувач)
+var tool_sprite := Sprite2D.new()
+var tool_angle := 0.0
+var tool_time := 0.0          # поки > 0 — герой працює і стоїть на місці
 var rod_angle := 0.0  # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 
 @onready var sprite: Sprite2D = $Sprite
@@ -81,15 +91,20 @@ func _ready() -> void:
 	rod.position = HAND
 	rod.hide()
 	add_child(rod)
+	tool_sprite.centered = false
+	tool.add_child(tool_sprite)
+	tool.hide()
+	add_child(tool)
 
 func _physics_process(delta: float) -> void:
 	attack_cooldown = max(attack_cooldown - delta, 0.0)
 	pose_time = max(pose_time - delta, 0.0)
 	invincible = max(invincible - delta, 0.0)
+	tool_time = max(tool_time - delta, 0.0)
 	sprite.visible = invincible <= 0.0 or int(invincible * 20) % 2 == 0
 
 	var input := Vector2.ZERO
-	if not Game.in_dialogue and fishing == Fishing.NONE:
+	if not Game.in_dialogue and fishing == Fishing.NONE and tool_time <= 0.0:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 	var spd := speed * (0.8 if carrying_dog else 1.0)
@@ -114,11 +129,17 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.in_dialogue:
 		return
+	if event.is_action_pressed("next_seed"):
+		get_viewport().set_input_as_handled()
+		Game.cycle_seed()
+		return
 	var act := event.is_action_pressed("attack")
 	var talk := event.is_action_pressed("interact")
 	if not (act or talk):
 		return
 	get_viewport().set_input_as_handled()
+	if tool_time > 0.0:
+		return
 	if fishing != Fishing.NONE:
 		_reel_in()
 	elif act and carrying_dog:
@@ -133,12 +154,15 @@ func _update_sprite() -> void:
 	rod.scale.x = side
 	rod.rotation = rod_angle * side
 	rod.position = Vector2(HAND.x * side, HAND.y)
+	tool.scale.x = side
+	tool.rotation = tool_angle * side
+	tool.position = Vector2(HAND.x * side, HAND.y)
 	if carrying_dog:
 		sprite.frame = FRAMES_CARRY_WALK[int(anim_time * WALK_FPS * 0.8) % 6] if anim_time > 0.0 else FRAME_CARRY
 	elif pose_time > 0.0:
 		sprite.frame = pose_frame
-	elif fishing != Fishing.NONE:
-		sprite.frame = FRAME_IDLE  # обидві руки на вудці, без банки
+	elif fishing != Fishing.NONE or tool.visible:
+		sprite.frame = FRAME_IDLE  # руки зайняті вудкою чи інструментом, без банки
 	elif anim_time > 0.0:
 		sprite.frame = FRAMES_WALK_JAR[int(anim_time * WALK_FPS) % 6]
 	else:
@@ -189,12 +213,79 @@ func _interact() -> void:
 		if npc.global_position.distance_to(global_position) < 48:
 			npc.talk()
 			return
+	var door = get_tree().get_first_node_in_group("door")
+	if door and door.global_position.distance_to(global_position) < 30:
+		var ui = get_tree().get_first_node_in_group("ui")
+		if ui:
+			ui.sleep()
+		return
+	var farm = get_tree().get_first_node_in_group("farm")
+	if farm:
+		var used: String = farm.interact(self)
+		if used != "":
+			if used != "none":
+				use_tool(used)
+			return
 	for w in get_tree().get_nodes_in_group("water"):
 		var water = w
 		if water.can_fish_from(global_position):
 			_start_fishing(water.cast_point(global_position))
 			return
-	Game.show_toast("Тут нема з ким говорити. Риба — біля ставка")
+	Game.show_toast("Тут нічого робити. Город — ліворуч від хати, риба — у ставку")
+
+# ---------------------------------------------------------------- інструменти городу
+func use_tool(kind: String) -> void:
+	if kind == "hand":  # садити, полоти, збирати — руками
+		_pose(FRAME_THROW, 0.3)
+		tool_time = 0.3
+		return
+	var def: Array = TOOLS[kind]
+	tool_sprite.texture = def[0]
+	tool_sprite.offset = def[1]
+	tool.show()
+	var tw := create_tween()
+	match kind:
+		"hoe":  # замах сапою і удар у землю
+			tool_time = 0.45
+			tool_angle = -2.3
+			tw.tween_property(self, "tool_angle", 0.9, 0.18).set_ease(Tween.EASE_IN)
+			tw.tween_callback(_particles.bind(Color(0.45, 0.3, 0.18), 10, 0.0))
+			tw.tween_interval(0.2)
+		"can":  # нахиляє лійку, ллється вода
+			tool_time = 0.8
+			tool_angle = 0.0
+			tw.tween_property(self, "tool_angle", 0.7, 0.15)
+			tw.tween_callback(_particles.bind(Color(0.55, 0.8, 1.0), 16, 300.0))
+			tw.tween_interval(0.55)
+		"spray":  # пшик-пшик
+			tool_time = 0.7
+			tool_angle = 0.35
+			tw.tween_callback(_particles.bind(Color(0.95, 0.97, 1.0, 0.8), 14, -30.0))
+			tw.tween_interval(0.6)
+	tw.tween_callback(_tool_done)
+
+func _tool_done() -> void:
+	tool.hide()
+	tool_angle = 0.0
+
+func _particles(col: Color, amount: int, grav: float) -> void:
+	var p := CPUParticles2D.new()
+	p.position = position + aim * 18.0 + Vector2(0, -4 if grav > 0 else -10)
+	p.one_shot = true
+	p.amount = amount
+	p.lifetime = 0.5
+	p.explosiveness = 0.6
+	p.direction = Vector2.UP
+	p.spread = 60.0
+	p.initial_velocity_min = 20.0
+	p.initial_velocity_max = 60.0
+	p.gravity = Vector2(0, grav)
+	p.scale_amount_max = 2.0
+	p.color = col
+	p.z_index = 1
+	get_parent().add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
 
 func _rod_tip() -> Vector2:
 	# кінчик вудки у світових координатах

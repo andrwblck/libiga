@@ -135,6 +135,70 @@ func _ready() -> void:
 	assert(Game.gold >= 13 and Game.fish_value == 0, "дід не купив рибу")
 	Game.end_dialogue()
 	await frames(5)
+	# 6. город: повний цикл
+	var farm = get_tree().get_first_node_in_group("farm")
+	assert(farm != null and farm.plots.size() == 18, "немає городу")
+	assert(farm.action_for(0) == "till", "лунка не починається зі скопування")
+	assert(farm.do_action(0) == "hoe" and farm.plots[0]["tilled"], "не скопалось")
+	Game.selected_seed = "radish"
+	var s0: int = Game.seeds["radish"]
+	assert(farm.do_action(0) == "hand" and farm.plots[0]["crop"] == "radish", "не посадилось")
+	assert(Game.seeds.get("radish", 0) == s0 - 1, "насіння не витратилось")
+	Game.water = 0
+	assert(farm.action_for(0) == "water" and farm.do_action(0) == "none", "полилось без води")
+	p.global_position = farm.BARREL + Vector2(0, 22)
+	assert(farm.interact(p) == "can" and Game.water == Game.CAN_MAX, "не набралась вода")
+	assert(farm.do_action(0) == "can" and farm.plots[0]["watered"], "не полилось")
+	assert(farm.action_for(0) == "wait", "полита лунка має чекати")
+	Game.new_day()
+	print("після ночі: ", farm.plots[0])
+	assert(farm.is_ripe(farm.plots[0]), "редиска «18 днів» не вродила за ніч")
+	var guard := 0
+	while farm.action_for(0) != "harvest" and guard < 3:  # раптом бур'ян
+		farm.do_action(0)
+		guard += 1
+	assert(farm.do_action(0) == "hand" and Game.produce.get("radish", 0) == 3, "не зібралось")
+	# бур'ян і жук блокують ріст
+	farm.do_action(1)
+	Game.seeds["potato"] = 1
+	Game.selected_seed = "potato"
+	farm.do_action(1)
+	farm.plots[1]["weeds"] = true
+	farm.plots[1]["watered"] = true
+	Game.new_day()
+	assert(farm.plots[1]["growth"] == 0, "з бур'яном не має рости")
+	farm.plots[1]["weeds"] = true
+	farm.plots[1]["pest"] = true
+	assert(farm.do_action(1) == "spray" and farm.do_action(1) == "hand", "жук/бур'ян не прибрались")
+	# анімації інструментів
+	for t in ["hoe", "can", "spray", "hand"]:
+		p.use_tool(t)
+		await frames(60)
+	assert(not p.tool.visible and p.tool_time <= 0.0, "інструмент не сховався")
+	# магазин Баби Галі
+	var ui0 = main.get_node("UI")
+	ui0.open_shop()
+	assert(ui0.shop.visible and Game.in_dialogue, "магазин не відкрився")
+	var g0: int = Game.gold
+	ui0.shop_sell()
+	assert(Game.gold == g0 + 3 * Game.CROPS["radish"]["sell"], "урожай не продався")
+	var c0: int = Game.seeds.get("cucumber", 0)
+	ui0._on_buy("cucumber")
+	assert(Game.seeds.get("cucumber", 0) == c0 + 1, "насіння не купилось")
+	ui0.close_shop()
+	await frames(3)
+	assert(not Game.in_dialogue, "магазин не закрився")
+	# сон
+	var d0: int = Game.day
+	Game.hour = 12.0
+	ui0.sleep()
+	assert(Game.day == d0, "вдень не можна спати")
+	Game.hour = 19.0
+	ui0.sleep()
+	await frames(180)
+	assert(Game.day == d0 + 1 and not Game.in_dialogue, "сон не спрацював")
+	print("город: ok, день ", Game.day, ", золото ", Game.gold)
+
 	# 5. пауза
 	var ui = main.get_node("UI")
 	ui.toggle_pause()
