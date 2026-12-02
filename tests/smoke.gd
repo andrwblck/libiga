@@ -171,7 +171,7 @@ func _ready() -> void:
 	var ok_back := 0
 	for c in main.loaded:
 		for n in main.loaded[c]:
-			if n is main.BUILDING and checked < 60:
+			if is_instance_valid(n) and n.get_script() == main.BUILDING and checked < 60:
 				var bx: float = n.base.x + (n.minx + n.maxx) / 2.0
 				var fy: float = n.front_abs(bx)
 				if main.hero_sort_key(Vector2(bx, fy + 3)) > n.sk:
