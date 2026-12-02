@@ -112,8 +112,9 @@ func _build() -> void:
 		if best[3] > 26.0:
 			var a: Vector2 = best[0]
 			var c: Vector2 = best[1]
-			var x := (a.x + c.x) / 2.0 + 9.0
-			var y := (a.y + c.y) / 2.0 + (c.y - a.y) * 9.0 / best[3]
+			var bl: float = best[3]
+			var x: float = (a.x + c.x) / 2.0 + 9.0
+			var y: float = (a.y + c.y) / 2.0 + (c.y - a.y) * 9.0 / bl
 			polys.append([_rect(x - 5, y - 17, x + 5, y), Color8(96, 62, 40)])
 			polys.append([_rect(x - 4, y - 16, x + 4, y), Color8(128, 86, 56)])
 	# дах

@@ -92,6 +92,7 @@ func _build_ground() -> void:
 	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var mat := ShaderMaterial.new()
 	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter("map_tex", g.texture)
 	mat.set_shader_parameter("atlas", load("res://assets/city/tiles.png"))
 	mat.set_shader_parameter("texel_px", TILE / map_scale)
 	g.material = mat

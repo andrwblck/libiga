@@ -1,8 +1,9 @@
-// Земля міста: TEXTURE — карта типів (1 піксель = 1 м, сірий = тип, див. tools/gen_city.py),
+// Земля міста: map_tex — карта типів (1 піксель = 1 м, сірий = тип, див. tools/gen_city.py),
 // atlas — текстури 32x32 по 4 варіанти на тип. Біля краю дороги, тротуару, ґрунтівки й льоду —
 // сніговий бортик (або берег) з тінню. Однаковий алгоритм — у tools/preview_city.py.
 shader_type canvas_item;
 
+uniform sampler2D map_tex : filter_nearest;   // та сама карта, що й текстура спрайта
 uniform sampler2D atlas : filter_nearest;
 uniform float texel_px = 10.666667;   // пікселів гри в одному пікселі карти
 
@@ -11,7 +12,7 @@ const vec3 BANK_SH = vec3(200.0, 208.0, 224.0) / 255.0;
 const vec3 SHORE_SH = vec3(146.0, 172.0, 198.0) / 255.0;
 
 int kind(ivec2 c) {
-	return int(texelFetch(TEXTURE, c, 0).r * 255.0 + 0.5);
+	return int(texelFetch(map_tex, c, 0).r * 255.0 + 0.5);
 }
 
 // дороги однієї групи не мають бортика між собою
@@ -24,7 +25,7 @@ int group(int t) {
 }
 
 void fragment() {
-	vec2 msize = vec2(textureSize(TEXTURE, 0));
+	vec2 msize = vec2(textureSize(map_tex, 0));
 	vec2 world = floor(UV * msize * texel_px);                 // піксель світу
 	ivec2 c = ivec2(floor((world + 0.5) / texel_px));
 	int t = kind(c);
