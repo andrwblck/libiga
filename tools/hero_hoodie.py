@@ -133,65 +133,79 @@ def motion_lines(fr):
     return fr
 
 
-HIP_Y = 36                       # з цього рядка (у кадрі 48x48) починаються штани
-PANTS_F, PANTS_B = (38, 40, 52, 255), (18, 20, 28, 255)      # передня нога світліша, задня темніша
-PANTS_F_HI = (60, 62, 76, 255)
-# кросівок (носок праворуч): . — порожньо, L — світлий верх, M — сірий, S — біла підошва, D — темний край
-SHOE_ART = ["..LL...",
-            ".LLLLL.",
-            "MMMLLLL",
-            "SSSSSSS"]
-SHOE_COL = {"L": (200, 206, 212, 255), "M": (140, 148, 158, 255), "S": (236, 238, 240, 255)}
-SHOE_COL_B = {"L": (150, 156, 164, 255), "M": (104, 110, 120, 255), "S": (176, 180, 186, 255)}
+HIP_Y = 34                       # зверху ноги ховаються під худі
+SOLE_Y = 46                      # нижній рядок кросівок у кадрі 48x48
 # цикл кроку на 6 кадрів для задньої ноги (передня — зі зсувом на 3 кадри):
-# зміщення стопи від стегна, підйом стопи; поки нога в повітрі — коліно зігнуте вперед
-STEP_DX = [-6, -3, 1, 5, 2, -2]
+# зміщення стопи від стегна і підйом стопи (нога переноситься в повітрі)
+STEP_DX = [-4, -2, 1, 4, 2, -1]
 STEP_LIFT = [0, 2, 3, 0, 0, 0]
 BOB = [0, -1, 0, 0, -1, 0]
 
 
-def _limb(fr, a, b, col, w=3):
-    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) * 2 + 1
-    for i in range(n + 1):
-        t = i / n
-        cx = a[0] + (b[0] - a[0]) * t
-        cy = a[1] + (b[1] - a[1]) * t
-        x0 = int(round(cx - w / 2))
-        fr[int(round(cy)), x0:x0 + w] = col
+def _leg_sprite(idle, x0, x1):
+    """Справжня нога героя з кадру «стоїть» (штанина + кросівок), без чорного контуру."""
+    leg = idle[HIP_Y:SOLE_Y + 1, x0:x1].copy()
+    ol = (leg[..., :3].astype(int) - np.array(ha.OUTLINE[:3])).__abs__().sum(axis=2) < 6
+    leg[ol] = 0
+    return leg
 
 
-def _leg(fr, hip_x, dx, lift, pants, shoe_col, hi=None):
-    sole = F - 2 - lift                                   # рядок підошви
-    ax = hip_x + dx                                       # щиколотка
-    ay = sole - 3
-    if lift > 0:                                          # нога в повітрі: коліно вперед, гомілка назад
-        knee = (hip_x + max(dx, 0) + 3, HIP_Y + 4)
-    else:
-        knee = ((hip_x + ax) / 2 + 0.5, (HIP_Y + ay) / 2)
-    _limb(fr, (hip_x, HIP_Y), knee, pants)
-    _limb(fr, knee, (ax, ay), pants)
-    if hi is not None:
-        _limb(fr, (hip_x + 1, HIP_Y), (knee[0] + 1, knee[1]), hi, 1)
-    for r, row in enumerate(SHOE_ART):
-        for c, ch in enumerate(row):
-            if ch != ".":
-                fr[sole - 3 + r, ax - 3 + c] = shoe_col[ch]
+def _put_leg(fr, leg, x0, dx, lift, dark=False, light=False):
+    """Ставимо ногу з нахилом: стегно на місці, стопа зсунута на dx і піднята на lift."""
+    h, w = leg.shape[:2]
+    for r in range(h):
+        t = r / (h - 1)
+        off = int(round(dx * t))
+        up = int(round(lift * t))
+        y = HIP_Y + r - up
+        for c in range(w):
+            if leg[r, c, 3]:
+                px = leg[r, c].copy()
+                if dark:
+                    px[:3] = (px[:3] * 0.8).astype(np.uint8)
+                if light:
+                    px[:3] = np.minimum(255, px[:3].astype(int) * 13 // 10 + 6).astype(np.uint8)
+                X = x0 + c + off
+                if 0 <= X < F and 0 <= y < F:
+                    fr[y, X] = px
+        if up and r > 0:                                    # піднята стопа: заповнюємо розрив у штанині
+            prev_off = int(round(dx * (r - 1) / (h - 1)))
+            if lift and r == h - 1:
+                pass
 
 
-def synth_walk(idle):
-    """Ходьба з «стоїть»: верх лишаємо, ноги малюємо циклом кроку (одна в опорі, друга переноситься)."""
-    frames = []
+def passing(idle, lift_front, lift=2):
+    """Кадр «ноги проходять одна повз одну»: ноги разом, одна стопа піднята, корпус трохи вгору."""
+    back = _leg_sprite(idle, 13, 25)
+    front = _leg_sprite(idle, 27, 37)
     upper = idle.copy()
-    upper[HIP_Y:] = 0
-    for k in range(6):
-        fr = np.zeros_like(idle)
-        b = BOB[k]
-        fr[max(0, b):HIP_Y + b] = upper[max(0, -b):HIP_Y]   # корпус трохи підскакує
-        fk = (k + 3) % 6
-        _leg(fr, 21, STEP_DX[k], STEP_LIFT[k], PANTS_B, SHOE_COL_B)                 # задня нога
-        _leg(fr, 25, STEP_DX[fk], STEP_LIFT[fk], PANTS_F, SHOE_COL, PANTS_F_HI)     # передня нога
-        frames.append(outline(fr))
-    return frames
+    ol = (upper[..., :3].astype(int) - np.array(ha.OUTLINE[:3])).__abs__().sum(axis=2) < 6
+    upper[ol] = 0
+    upper[HIP_Y + 2:] = 0
+    fr = np.zeros_like(idle)
+    _put_leg(fr, back, 15, 0, 0 if lift_front else lift, dark=True)
+    backm = fr[..., 3] > 0
+    fl = np.zeros_like(fr)
+    _put_leg(fl, front, 24, 0, lift if lift_front else 0)
+    fm = fl[..., 3] > 0
+    ring = np.zeros_like(fm)
+    ring[1:] |= fm[:-1]; ring[:-1] |= fm[1:]; ring[:, 1:] |= fm[:, :-1]; ring[:, :-1] |= fm[:, 1:]
+    ring &= ~fm & backm
+    ring[:HIP_Y + 3] = False
+    fr[ring] = ha.OUTLINE
+    fr[fm] = fl[fm]
+    body = np.zeros_like(idle)
+    body[0:HIP_Y + 1] = upper[1:HIP_Y + 2]                  # корпус на 1 px вище
+    m = body[..., 3] > 0
+    fr[m] = body[m]
+    return outline(fr)
+
+
+def synth_walk(idle, ref_walk):
+    """6 кадрів: два широкі кроки з референсу → ноги разом (піднята задня) →
+    ще два широкі кроки → ноги разом (піднята передня). Без кадрів «ноги разом» хода виглядала б тупцюванням."""
+    return [ref_walk[0], ref_walk[1], passing(idle, False),
+            ref_walk[2], ref_walk[3], passing(idle, True)]
 
 def main():
     src = cut_frames()
@@ -202,7 +216,7 @@ def main():
         sm = shrink(s, scale)
         small.append(place(sm, head_cx(sm)))
     idle, poses, hands = small[0], small[6:9], small[9:13]
-    walk = synth_walk(idle)   # у референсі ноги в усіх кадрах ходьби однаково розставлені — домальовуємо
+    walk = synth_walk(idle, small[2:6])   # у референсі немає кадрів «ноги разом» — домальовуємо
     global HAND_IDLE
     x0, y0, x1, y1, _ = hand_box(idle)
     HAND_IDLE = ((x0 + x1) // 2, y0)
