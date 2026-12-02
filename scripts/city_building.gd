@@ -2,10 +2,9 @@ extends Node2D
 ## Будівля міста (з OpenStreetMap, див. tools/gen_city.py): піксельне псевдо-3D.
 ## Стіни, що дивляться на камеру (на південь) — з вікнами по поверхах і дверима;
 ## засніжений дах з кольоровим звисом, гребенем і схилами; комин; у церкви — баня з хрестом.
-## Колізія — контур на землі (окреме StaticBody2D у неsортованому шарі).
-## Y-сортування з героєм: поки герой поруч, точка вузла по Y = передня (нижня) лінія контуру саме
-## під героєм — тоді біля кутів повернутих будинків герой не «пірнає» за стіну. Малюнок при цьому
-## лишається на місці (зсув компенсуємо в _draw).
+## Колізія — контур на землі (окреме StaticBody2D у несортованому шарі).
+## Y-сортування: ключ «sk» з tools/gen_city.py (передня з двох сусідніх будівель — пізніше);
+## малюнок лишається на місці (зсув компенсуємо в _draw). Героя перед/за будівлею ставить main.hero_sort_key.
 ## Та сама логіка — у tools/preview_city.py.
 
 const INK := Color8(34, 30, 40)
@@ -20,13 +19,12 @@ var kind := "house"
 var wall := Color.WHITE
 var roof := Color.WHITE
 var ridge := PackedVector2Array()  # гребінь (2 точки) або порожньо
-var polys: Array = []              # [PackedVector2Array, Color] — готові до малювання
-var lines: Array = []              # [PackedVector2Array, Color, ширина]
+var cmds: Array = []               # ["p", полігон, колір] / ["l", лінія, колір, ширина] — по порядку малювання
 var base := Vector2.ZERO           # точка, відносно якої задано контур (низ контуру)
 var minx := 0.0
 var maxx := 0.0
+var sk := 0.0                      # ключ сортування (абсолютний Y)
 var body: StaticBody2D
-var hero: Node2D
 
 ## b — запис з city.json; solids — куди класти колізію (не Y-сортований вузол)
 func setup(b: Dictionary, solids: Node = null) -> void:
@@ -36,8 +34,8 @@ func setup(b: Dictionary, solids: Node = null) -> void:
 	for i in range(0, p.size(), 2):
 		maxy = maxf(maxy, p[i + 1])
 		sx += p[i]
-	position = Vector2(roundf(sx / (p.size() / 2)), maxy)
-	base = position
+	base = Vector2(roundf(sx / (p.size() / 2)), maxy)
+	position = base
 	for i in range(0, p.size(), 2):
 		pts.append(Vector2(p[i], p[i + 1]) - position)
 	minx = INF
@@ -52,8 +50,9 @@ func setup(b: Dictionary, solids: Node = null) -> void:
 	if b["rg"] != null:
 		var rg: Array = b["rg"]
 		ridge = PackedVector2Array([Vector2(rg[0], rg[1]) - position, Vector2(rg[2], rg[3]) - position])
+	sk = float(b.get("sk", maxy))
 	body = StaticBody2D.new()
-	body.position = position
+	body.position = base
 	_collision()
 	if solids:
 		solids.add_child(body)
@@ -61,6 +60,7 @@ func setup(b: Dictionary, solids: Node = null) -> void:
 		add_child(body)
 		body.position = Vector2.ZERO
 	_build()
+	position = Vector2(base.x, sk)
 
 func _exit_tree() -> void:
 	if is_instance_valid(body) and body.get_parent() != self:
@@ -78,19 +78,9 @@ func front_y(x: float) -> float:
 			best = maxf(best, a.y + (c.y - a.y) * (x - a.x) / (c.x - a.x))
 	return best if best > -INF else 0.0
 
-func _physics_process(_delta: float) -> void:
-	if hero == null or not is_instance_valid(hero):
-		hero = get_tree().get_first_node_in_group("player")
-		if hero == null:
-			return
-	var rel := hero.global_position - base
-	var key := 0.0
-	if rel.x > minx - 30.0 and rel.x < maxx + 30.0 and rel.y > -h - 200.0 and rel.y < 40.0:
-		key = front_y(rel.x)
-	var y := base.y + key
-	if y != position.y:
-		position.y = y
-		queue_redraw()
+## Передня лінія під світовою точкою x (абсолютний Y)
+func front_abs(x: float) -> float:
+	return base.y + front_y(x - base.x)
 
 func _collision() -> void:
 	var parts := Geometry2D.decompose_polygon_in_convex(pts)
@@ -114,7 +104,7 @@ func _poly(p: PackedVector2Array, c: Color) -> void:
 		p = Geometry2D.convex_hull(p)       # кривий контур з карти — малюємо опуклу оболонку
 		if p.size() < 4:
 			return
-	polys.append([p, c])
+	cmds.append(["p", p, c])
 
 func _build() -> void:
 	var up := Vector2(0, -h)
@@ -150,10 +140,13 @@ func _build() -> void:
 				var u := (j + 0.5) / nwin
 				var x := a.x + (c.x - a.x) * u
 				var y0 := a.y + (c.y - a.y) * u - f * fh - fh * 0.42
-				polys.append([_rect(x - 4, y0 - 8, x + 4, y0 + 3), Color8(82, 70, 62)])
-				polys.append([_rect(x - 3, y0 - 7, x + 3, y0 + 2), Color8(170, 204, 228)])
-				polys.append([_rect(x - 3, y0 - 7, x - 1, y0 + 2), Color8(214, 232, 244)])
-				polys.append([_rect(x - 5, y0 + 3, x + 5, y0 + 4), SNOW_ROOF])
+				cmds.append(["p", _rect(x - 4, y0 - 8, x + 4, y0 + 3), Color8(82, 70, 62)])
+				cmds.append(["p", _rect(x - 3, y0 - 7, x + 3, y0 + 2), Color8(170, 204, 228)])
+				cmds.append(["p", _rect(x - 3, y0 - 7, x - 1, y0 + 2), Color8(214, 232, 244)])
+				cmds.append(["p", _rect(x - 5, y0 + 3, x + 5, y0 + 4), SNOW_ROOF])
+		cmds.append(["l", PackedVector2Array([a, c]), INK, 1.0])
+		cmds.append(["l", PackedVector2Array([a, a + up]), INK, 1.0])
+		cmds.append(["l", PackedVector2Array([c, c + up]), INK, 1.0])
 	# двері посередині найдовшої видимої стіни
 	if not walls.is_empty() and kind in ["house", "public", "school", "church", "apartments"]:
 		var best = walls[0]
@@ -166,8 +159,8 @@ func _build() -> void:
 			var bl: float = best[3]
 			var x: float = (a.x + c.x) / 2.0 + 9.0
 			var y: float = (a.y + c.y) / 2.0 + (c.y - a.y) * 9.0 / bl
-			polys.append([_rect(x - 5, y - 17, x + 5, y), Color8(96, 62, 40)])
-			polys.append([_rect(x - 4, y - 16, x + 4, y), Color8(128, 86, 56)])
+			cmds.append(["p", _rect(x - 5, y - 17, x + 5, y), Color8(96, 62, 40)])
+			cmds.append(["p", _rect(x - 4, y - 16, x + 4, y), Color8(128, 86, 56)])
 	# дах
 	var rp := PackedVector2Array()
 	for p in pts:
@@ -186,20 +179,20 @@ func _build() -> void:
 	if ridge.size() == 2:
 		var r0 := ridge[0] + up + Vector2(0, -rise)
 		var r1 := ridge[1] + up + Vector2(0, -rise)
-		for p in rp:   # схили від кутів до гребеня
+		for p in (rp if rp.size() == 4 else PackedVector2Array()):   # схили від кутів до гребеня (лише прямокутні)
 			var e := r0 if p.distance_squared_to(r0) < p.distance_squared_to(r1) else r1
-			lines.append([PackedVector2Array([p, e]), roof, 1.0])
-		lines.append([PackedVector2Array([r0, r1]), _shade(roof, 0.8), 2.0])
+			cmds.append(["l", PackedVector2Array([p, e]), roof, 1.0])
+		cmds.append(["l", PackedVector2Array([r0, r1]), _shade(roof, 0.8), 2.0])
 		if kind == "house":
 			var ch := (r0 + r1) / 2.0 + Vector2(6, 2)
-			polys.append([_rect(ch.x - 3, ch.y - 12, ch.x + 3, ch.y), Color8(150, 84, 70)])
-			polys.append([_rect(ch.x - 4, ch.y - 14, ch.x + 4, ch.y - 11), SNOW_ROOF])
+			cmds.append(["p", _rect(ch.x - 3, ch.y - 12, ch.x + 3, ch.y), Color8(150, 84, 70)])
+			cmds.append(["p", _rect(ch.x - 4, ch.y - 14, ch.x + 4, ch.y - 11), SNOW_ROOF])
 		if kind == "church":
 			var d := (r0 + r1) / 2.0
-			polys.append([_rect(d.x - 7, d.y - 16, d.x + 7, d.y), _shade(wall, 0.95)])
-			polys.append([PackedVector2Array([Vector2(d.x - 9, d.y - 16), Vector2(d.x, d.y - 30), Vector2(d.x + 9, d.y - 16)]), GOLD])
-			lines.append([PackedVector2Array([Vector2(d.x, d.y - 30), Vector2(d.x, d.y - 40)]), GOLD, 2.0])
-			lines.append([PackedVector2Array([Vector2(d.x - 4, d.y - 36), Vector2(d.x + 4, d.y - 36)]), GOLD, 2.0])
+			cmds.append(["p", _rect(d.x - 7, d.y - 16, d.x + 7, d.y), _shade(wall, 0.95)])
+			cmds.append(["p", PackedVector2Array([Vector2(d.x - 9, d.y - 16), Vector2(d.x, d.y - 30), Vector2(d.x + 9, d.y - 16)]), GOLD])
+			cmds.append(["l", PackedVector2Array([Vector2(d.x, d.y - 30), Vector2(d.x, d.y - 40)]), GOLD, 2.0])
+			cmds.append(["l", PackedVector2Array([Vector2(d.x - 4, d.y - 36), Vector2(d.x + 4, d.y - 36)]), GOLD, 2.0])
 	else:
 		var par := PackedVector2Array()   # плаский дах з парапетом
 		for p in rp:
@@ -207,17 +200,12 @@ func _build() -> void:
 		_poly(par, SNOW_ROOF_SH)
 	var outline := rp.duplicate()
 	outline.append(rp[0])
-	lines.append([outline, INK, 1.0])
-	for w in walls:
-		var a: Vector2 = w[0]
-		var c: Vector2 = w[1]
-		lines.append([PackedVector2Array([a, c]), INK, 1.0])
-		lines.append([PackedVector2Array([a, a + up]), INK, 1.0])
-		lines.append([PackedVector2Array([c, c + up]), INK, 1.0])
+	cmds.append(["l", outline, INK, 1.0])
 
 func _draw() -> void:
 	draw_set_transform(Vector2(0, base.y - position.y))   # малюнок на місці, хоч точка сортування зсунулась
-	for p in polys:
-		draw_colored_polygon(p[0], p[1])
-	for l in lines:
-		draw_polyline(l[0], l[1], l[2])
+	for c in cmds:
+		if c[0] == "p":
+			draw_colored_polygon(c[1], c[2])
+		else:
+			draw_polyline(c[1], c[2], c[3])

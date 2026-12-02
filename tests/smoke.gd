@@ -165,6 +165,38 @@ func _ready() -> void:
 	p.global_position = main.PLAYER_START
 	main._stream(true)
 	print("місто: шматки ok, будівель поруч ", main.loaded_buildings())
+	# герой перед стіною будь-якої будівлі малюється після неї, за будівлею — до неї
+	var checked := 0
+	var ok_front := 0
+	var ok_back := 0
+	for c in main.loaded:
+		for n in main.loaded[c]:
+			if n is main.BUILDING and checked < 60:
+				var bx: float = n.base.x + (n.minx + n.maxx) / 2.0
+				var fy: float = n.front_abs(bx)
+				if main.hero_sort_key(Vector2(bx, fy + 3)) > n.sk:
+					ok_front += 1
+				if main.hero_sort_key(Vector2(bx, fy - 12)) < n.sk:
+					ok_back += 1
+				checked += 1
+	# (кілька виняткових — коли перед однією будівлею одразу стоїть інша)
+	assert(checked > 10 and ok_front >= checked * 0.9 and ok_back >= checked * 0.9, "герой ховається не за ту будівлю: %d/%d/%d" % [ok_front, ok_back, checked])
+	await frames(3)
+	assert(p.vis.is_inside_tree() and p.sprite.get_parent() == p.vis_inner, "видимий герой не окремим вузлом")
+	print("сортування героя: перевірено будівель ", checked, ", перед ", ok_front, ", за ", ok_back)
+	# назви вулиць і мінімапа
+	var named := 0
+	for l in main.city["labels"]:
+		if main.street_at(Vector2(l[0], l[1])) != "":
+			named += 1
+	print("вулиць ", main.city["streets"].size(), ", підписів ", main.city["labels"].size(), ", з назвою під підписом ", named)
+	assert(main.city["streets"].size() > 50 and named > main.city["labels"].size() * 0.8, "назви вулиць не визначаються")
+	var ui6 = main.get_node("UI")
+	ui6.minimap.toggle()
+	assert(ui6.minimap.full and ui6.modal_open() and Game.in_dialogue, "повна карта не відкрилась")
+	await frames(2)
+	ui6.minimap.toggle()
+	assert(not ui6.minimap.full and not Game.in_dialogue, "повна карта не закрилась")
 
 	# 8. збереження і завантаження
 	Game.bank = 7700

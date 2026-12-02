@@ -52,6 +52,9 @@ var alert := Label.new()
 var catch_icon := Sprite2D.new()
 var rod := Node2D.new()
 var running := false
+# видимий герой — окремий вузол у Y-сортуванні: його ключ рахує світ (перед/за стіною будівлі)
+var vis := Node2D.new()
+var vis_inner := Node2D.new()
 var rod_angle := 0.0       # кут вудки для героя, що дивиться праворуч; для лівого дзеркалиться
 var last_step := -1        # кадр циклу ходьби, на якому вже був звук кроку
 var steps_played := 0      # для автотесту
@@ -82,6 +85,29 @@ func _ready() -> void:
 	rod.position = HAND
 	rod.hide()
 	add_child(rod)
+	_make_visual.call_deferred()
+
+func _make_visual() -> void:
+	vis.add_child(vis_inner)
+	get_parent().add_child(vis)
+	for n in [sprite, rod, alert, catch_icon]:
+		n.reparent(vis_inner, false)
+	_place_visual()
+
+func _exit_tree() -> void:
+	if is_instance_valid(vis):
+		vis.queue_free()
+
+func _place_visual() -> void:
+	if not vis.is_inside_tree():
+		return
+	var world = get_tree().get_first_node_in_group("world")
+	var key: float = world.hero_sort_key(global_position) if world and world.has_method("hero_sort_key") else global_position.y
+	vis.global_position = Vector2(global_position.x, key)
+	vis_inner.position = Vector2(0, global_position.y - key)
+
+func _process(_delta: float) -> void:
+	_place_visual()
 
 func _physics_process(delta: float) -> void:
 	attack_cooldown = max(attack_cooldown - delta, 0.0)

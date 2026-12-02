@@ -366,6 +366,7 @@ func _setup_inputs() -> void:
 		"interact": [KEY_E, KEY_ENTER],
 		"pause": [KEY_ESCAPE, KEY_P],
 		"sprint": [KEY_SHIFT],
+		"map": [KEY_M],
 	}
 	for action in map:
 		if not InputMap.has_action(action):

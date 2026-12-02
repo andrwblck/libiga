@@ -408,6 +408,159 @@ def free_spot(bmask, ground, target, half_w, up, down, ok=(SNOW, ROAD, STREET, P
     return [int(tx), int(ty)]
 
 
+RISE = {"house": 10, "public": 12, "school": 12, "church": 46, "shed": 4}
+
+
+def _front(pts, x):
+    """Передня (нижня) лінія контуру над x — як front_y у scripts/city_building.gd (абсолютні координати)."""
+    xs = [q[0] for q in pts]
+    x = min(max(x, min(xs) + 0.5), max(xs) - 0.5)
+    best = None
+    n = len(pts)
+    for i in range(n):
+        (ax, ay), (cx, cy) = pts[i], pts[(i + 1) % n]
+        if (ax - x) * (cx - x) <= 0 and abs(cx - ax) > 1e-3:
+            y = ay + (cy - ay) * (x - ax) / (cx - ax)
+            best = y if best is None else max(best, y)
+    return best if best is not None else max(q[1] for q in pts)
+
+
+def sort_keys(blds):
+    """Ключ сортування «sk» для кожної будівлі: не менший за найнижчу точку і такий, що з двох будівель,
+    які перекриваються на екрані, передня (чия стіна ближче до камери) малюється пізніше."""
+    info = []
+    for b in blds:
+        pts = [(b["p"][i], b["p"][i + 1]) for i in range(0, len(b["p"]), 2)]
+        xs = [q[0] for q in pts]; ys = [q[1] for q in pts]
+        top = min(ys) - b["h"] - RISE.get(b["k"], 0)
+        info.append((pts, min(xs), max(xs), top, max(ys)))
+    grid = {}
+    G = 256
+    for i, (_, x0, x1, t, y1) in enumerate(info):
+        for gx in range(int(x0 // G), int(x1 // G) + 1):
+            for gy in range(int(t // G), int(y1 // G) + 1):
+                grid.setdefault((gx, gy), []).append(i)
+    succ = [set() for _ in blds]
+    seen = set()
+    for cell in grid.values():
+        for a in cell:
+            for b in cell:
+                if a >= b or (a, b) in seen:
+                    continue
+                seen.add((a, b))
+                pa, ax0, ax1, at, ay1 = info[a]
+                pb, bx0, bx1, bt, by1 = info[b]
+                lo, hi = max(ax0, bx0), min(ax1, bx1)
+                if hi - lo < 2 or at > by1 or bt > ay1:
+                    continue
+                d = sum(_front(pa, lo + (hi - lo) * k / 4) - _front(pb, lo + (hi - lo) * k / 4) for k in range(5))
+                if d > 0:
+                    succ[b].add(a)     # a спереду — малюється після b
+                elif d < 0:
+                    succ[a].add(b)
+    indeg = [0] * len(blds)
+    for i in range(len(blds)):
+        for j in succ[i]:
+            indeg[j] += 1
+    import heapq
+    heap = [(info[i][4], i) for i in range(len(blds)) if indeg[i] == 0]
+    heapq.heapify(heap)
+    order, done = [], [False] * len(blds)
+    while len(order) < len(blds):
+        if not heap:                                   # цикл — розриваємо найнижчою будівлею
+            i = min((k for k in range(len(blds)) if not done[k]), key=lambda k: info[k][4])
+            heap.append((info[i][4], i))
+        _, i = heapq.heappop(heap)
+        if done[i]:
+            continue
+        done[i] = True
+        order.append(i)
+        for j in succ[i]:
+            indeg[j] -= 1
+            if indeg[j] == 0 and not done[j]:
+                heapq.heappush(heap, (info[j][4], j))
+    sk = [info[i][4] for i in range(len(blds))]
+    pred = [[] for _ in blds]
+    for i in range(len(blds)):
+        for j in succ[i]:
+            pred[j].append(i)
+    for i in order:
+        for p in pred[i]:
+            sk[i] = max(sk[i], sk[p] + 1)
+    for b, k in zip(blds, sk):
+        b["sk"] = round(k, 1)
+    return sum(1 for b in blds if b["sk"] > max(b["p"][1::2]) + 0.01)
+
+
+def short_name(n):
+    for a, b in (("вулиця ", "вул. "), (" вулиця", ""), ("провулок ", "пров. "), (" провулок", " пров.")):
+        if a in n:
+            n = n.replace(a, b)
+            if b == "" and not n.startswith("вул."):
+                n = "вул. " + n
+            break
+    return n
+
+
+def streets(ways):
+    """Назви вулиць: список назв, карта «найближча вулиця» (тайли) і підписи вздовж вулиць."""
+    names, idx = [], {}
+    img = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(img)
+    labels = []
+    named = [(pts, tags) for pts, tags in ways.values() if "highway" in tags and tags.get("name") and len(pts) >= 2
+             and tags["highway"] in ROAD_W]
+    named.sort(key=lambda w: ROAD_W[w[1]["highway"]][0])       # ширші — поверх
+    for pts, tags in named:
+        nm = short_name(tags["name"])
+        if nm not in idx:
+            idx[nm] = len(names) + 1
+            names.append(nm)
+        wm = ROAD_W[tags["highway"]][0]
+        tp = [(to_m(*p)[0] / M_PER_TILE, to_m(*p)[1] / M_PER_TILE) for p in pts]
+        d.line(tp, fill=idx[nm], width=max(3, int(wm / M_PER_TILE) + 4))
+    # підписи: по одному на кожні ~700 px довжини вулиці, у середині відрізка
+    total = {}
+    for pts, tags in named:
+        nm = short_name(tags["name"])
+        px = [to_px(*p) for p in pts]
+        segs = list(zip(px, px[1:]))
+        run = total.get(nm, 350.0)
+        for (x0, y0), (x1, y1) in segs:
+            ln = math.hypot(x1 - x0, y1 - y0)
+            if ln < 1:
+                continue
+            while run <= ln:
+                t = run / ln
+                x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                if 0 < x < W * TILE and 0 < y < H * TILE:
+                    labels.append([round(x), round(y), idx[nm] - 1])
+                run += 700.0
+            run -= ln
+        total[nm] = run
+    return names, np.asarray(img), labels
+
+
+MINI = {SNOW: (236, 240, 246), ROAD: (120, 124, 136), STREET: (176, 180, 192), PAVER: (196, 186, 170),
+        TRACK: (190, 170, 140), ICE: (120, 170, 220), FIELD: (226, 222, 206), GRASS: (206, 226, 206),
+        FOREST: (150, 190, 150), YARD: (200, 200, 206), CEMETERY: (214, 206, 222)}
+
+
+def minimap(ground, blds, k=2):
+    """Мінімапа: 1 піксель = k тайлів, будівлі — темним."""
+    h, w = H // k, W // k
+    g = ground[:h * k, :w * k].reshape(h, k, w, k)[:, 0, :, 0]
+    pal = np.zeros((11, 3), np.uint8)
+    for t, c in MINI.items():
+        pal[t] = c
+    img = Image.fromarray(pal[g])
+    d = ImageDraw.Draw(img)
+    for b in blds:
+        pts = [(b["p"][i] / TILE / k, b["p"][i + 1] / TILE / k) for i in range(0, len(b["p"]), 2)]
+        d.polygon(pts, fill=(150, 96, 84))
+    return img
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     node_tags, ways, rels = load()
@@ -440,16 +593,22 @@ def main():
     xmas = free_spot(bm, ground, (fx + 70, fy - 30), 20, 110, 12)
     npc = free_spot(bm, ground, (fx - 80, fy - 10), 22, 60, 12)
     snowmen = [free_spot(bm, ground, (fx + dx, fy + dy), 16, 50, 10) for dx, dy in ((-170, 40), (170, 30))]
+    changed = sort_keys(blds)
+    names, street_img, labels = streets(ways)
+    Image.fromarray(street_img, "L").save(os.path.join(OUT, "streets.png"))
+    minimap(ground, blds).save(os.path.join(OUT, "minimap.png"))
     keep_clear = [start, post, car, npc, xmas] + snowmen + holes
     tr = [t for t in tr if all((t[0] - c[0]) ** 2 + (t[1] - c[1]) ** 2 > 110 ** 2 for c in keep_clear)]
     tr = [t for t in tr if ((t[0] - plaza[0]) / (PLAZA[0] + 40)) ** 2 + ((t[1] - plaza[1]) / (PLAZA[1] + 40)) ** 2 > 1.0]
     data = {"w": W, "h": H, "tile": TILE, "m_per_tile": M_PER_TILE, "map_scale": S, "buildings": blds, "trees": tr,
             "holes": holes, "start": start, "post": post, "post_building": [round(v) for v in to_px(*post_ll)],
-            "townhall": hall, "car": car, "npc": npc, "xmas": xmas, "snowmen": snowmen}
+            "townhall": hall, "car": car, "npc": npc, "xmas": xmas, "snowmen": snowmen,
+            "streets": names, "labels": labels, "minimap_k": 2}
     with open(os.path.join(OUT, "city.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print("карта %dx%d тайлів (%dx%d px), будівель %d, дерев %d, ополонок %d" % (
         W, H, W * TILE, H * TILE, len(blds), len(tr), len(holes)))
+    print("вулиць %d, підписів %d, будівель з піднятим ключем сортування %d" % (len(names), len(labels), changed))
     print("старт", start, "пошта", post, "ратуша", hall, "пікап", car, "Бурчун", npc)
 
 

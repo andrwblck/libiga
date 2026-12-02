@@ -9,6 +9,8 @@ var toast_panel := PanelContainer.new()  # підказка з фоном (що�
 var toast_tween: Tween
 var toast_top := false  # підказка зараз угорі (бо відкрите меню)
 var clock_label := Label.new()
+var street_label := Label.new()      # назва вулиці, де стоїть герой
+var minimap: Control = preload("res://scripts/minimap.gd").new()
 var fade := ColorRect.new()
 var house_panel := PanelContainer.new()
 var bank_label := Label.new()
@@ -43,6 +45,9 @@ func _ready() -> void:
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_style_label(clock_label, Color("f0ece0"), 11)
 	add_child(clock_label)
+	street_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_style_label(street_label, Color("fff4c8"), 10)
+	add_child(street_label)
 	bank_label.position = Vector2(4, 31)
 	_style_label(bank_label, Color("ffb0d8"), 11)
 	add_child(bank_label)
@@ -92,6 +97,7 @@ func _ready() -> void:
 	add_child(dialogue_panel)
 
 	add_child(preload("res://scripts/touch_controls.gd").new())
+	add_child(minimap)
 
 	# пауза (працює, коли гра на паузі)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -127,6 +133,8 @@ func _ready() -> void:
 func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	clock_label.position = Vector2(s.x - 196, 4)
+	street_label.position = Vector2(s.x - 86 - 240, 19)   # під годинником (праворуч — кнопки паузи на телефоні)
+	street_label.size = Vector2(240, 14)
 	fade.size = s
 	_place_toast()
 	dialogue_panel.position = Vector2((s.x - 270) / 2.0, s.y - 80)
@@ -135,6 +143,10 @@ func _layout() -> void:
 # ---------------------------------------------------------------- HUD
 func _process(_delta: float) -> void:
 	clock_label.text = Game.clock_text()
+	var world = get_tree().get_first_node_in_group("world")
+	var hero = get_tree().get_first_node_in_group("player")
+	if world and hero and world.has_method("street_at"):
+		street_label.text = world.street_at(hero.global_position)
 	if toast_panel.modulate.a > 0.0 and _toast_on_top() != toast_top:
 		_place_toast()  # відкрилось/закрилось меню — підказка переїжджає
 
@@ -450,7 +462,7 @@ func _toast_on_top() -> bool:
 
 ## Чи відкрите вікно, що перекриває гру (тоді сенсорні кнопки ховаються)
 func modal_open() -> bool:
-	return house_panel.visible or online_panel.visible or car_panel.visible \
+	return minimap.full or house_panel.visible or online_panel.visible or car_panel.visible \
 		or load_panel.visible or pause_panel.visible or Game.tutorial.is_open()
 
 func _on_dialogue_click(ev: InputEvent) -> void:

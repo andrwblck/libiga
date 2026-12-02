@@ -23,9 +23,12 @@ var flakes: CPUParticles2D
 var city: Dictionary
 var world_size := Vector2.ZERO
 var map_img: Image
+var streets_img: Image               # індекс найближчої вулиці на кожен тайл (0 — нема)
+var minimap_tex: Texture2D           # 1 піксель = minimap_k тайлів
 var map_scale := 3.0                 # пікселів карти на тайл
 var entities: Node2D                 # усе, що сортується по висоті (Y-sort)
 var solids: Node2D                   # колізії будівель (без сортування)
+var labels_layer: Node2D             # назви вулиць на землі
 var chunks := {}                     # Vector2i -> {"b": [...], "t": [...]}
 var loaded := {}                     # Vector2i -> [вузли]
 var stream_timer := 0.0
@@ -43,6 +46,9 @@ func _ready() -> void:
 	_build_ground()
 	solids = Node2D.new()
 	add_child(solids)
+	labels_layer = Node2D.new()
+	labels_layer.z_index = -1
+	add_child(labels_layer)
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
@@ -76,6 +82,10 @@ func _load_city() -> void:
 	map_img = tex.get_image()
 	if map_img.is_compressed():
 		map_img.decompress()
+	streets_img = (load("res://assets/city/streets.png") as Texture2D).get_image()
+	if streets_img.is_compressed():
+		streets_img.decompress()
+	minimap_tex = load("res://assets/city/minimap.png")
 	PLAYER_START = _v(city["start"])
 	POST = _v(city["post"])
 	NPC_POS = _v(city["npc"])
@@ -102,6 +112,13 @@ func _build_ground() -> void:
 	g.z_index = -2
 	add_child(g)
 
+## Назва вулиці під точкою світу (або порожньо)
+func street_at(pos: Vector2) -> String:
+	var x := clampi(int(pos.x / TILE), 0, streets_img.get_width() - 1)
+	var y := clampi(int(pos.y / TILE), 0, streets_img.get_height() - 1)
+	var i := int(round(streets_img.get_pixel(x, y).r * 255.0))
+	return city["streets"][i - 1] if i > 0 else ""
+
 ## Тип землі під точкою світу
 func ground_at(pos: Vector2) -> int:
 	var k := map_scale / TILE
@@ -123,13 +140,18 @@ func _index_chunks() -> void:
 			sx += p[i]
 		var c := _chunk_of(Vector2(sx / (p.size() / 2), maxy))
 		if not chunks.has(c):
-			chunks[c] = {"b": [], "t": []}
+			chunks[c] = {"b": [], "t": [], "l": []}
 		chunks[c]["b"].append(b)
 	for t in city["trees"]:
 		var c := _chunk_of(Vector2(t[0], t[1]))
 		if not chunks.has(c):
-			chunks[c] = {"b": [], "t": []}
+			chunks[c] = {"b": [], "t": [], "l": []}
 		chunks[c]["t"].append(t)
+	for l in city["labels"]:
+		var c := _chunk_of(Vector2(l[0], l[1]))
+		if not chunks.has(c):
+			chunks[c] = {"b": [], "t": [], "l": []}
+		chunks[c]["l"].append(l)
 
 ## Тримаємо в сцені тільки шматки довкола героя
 func _stream(force := false) -> void:
@@ -161,6 +183,12 @@ func _stream(force := false) -> void:
 				nodes.append(node)
 			for t in chunks[c]["t"]:
 				nodes.append(_tree(Vector2(t[0], t[1]), int(t[2])))
+			for l in chunks[c]["l"]:
+				var lab := StreetLabel.new()
+				lab.text = city["streets"][int(l[2])]
+				lab.position = Vector2(l[0], l[1])
+				labels_layer.add_child(lab)
+				nodes.append(lab)
 		loaded[c] = nodes
 
 func loaded_buildings() -> int:
@@ -170,6 +198,33 @@ func loaded_buildings() -> int:
 			if node is BUILDING:
 				n += 1
 	return n
+
+## Ключ Y-сортування для героя: перед стіною будівлі — малюємо після неї, за стіною — до неї
+## (будівлі сортуються за своїм ключем sk, а «передня лінія» в повернутих/Г-подібних будинків не горизонтальна)
+func hero_sort_key(pos: Vector2) -> float:
+	var key := pos.y
+	var lo := -INF
+	var hi := INF
+	var hc := _chunk_of(pos)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			for n in loaded.get(hc + Vector2i(dx, dy), []):
+				if not (n is BUILDING) or not is_instance_valid(n):
+					continue
+				var b: BUILDING = n
+				if pos.x < b.base.x + b.minx - 14.0 or pos.x > b.base.x + b.maxx + 14.0:
+					continue
+				if pos.y < b.base.y - b.h - 260.0 or pos.y > b.sk + 60.0:
+					continue
+				if pos.y >= b.front_abs(pos.x) - 1.0:
+					lo = maxf(lo, b.sk + 0.5)       # перед стіною
+				else:
+					hi = minf(hi, b.sk - 0.5)       # за будівлею
+	if key < lo:
+		key = lo
+	if key > hi:
+		key = hi
+	return key
 
 func _tree(p: Vector2, kind: int) -> Node2D:
 	return _add_prop(tree_tex[kind], p, TREES[kind][1], TREES[kind][2])
@@ -318,6 +373,16 @@ func _fit_snow() -> void:
 	var s := get_viewport().get_visible_rect().size
 	flakes.position = Vector2(s.x / 2.0, -12)
 	flakes.emission_rect_extents = Vector2(s.x / 2.0 + 60.0, 6)
+
+# ---------------------------------------------------------------- назва вулиці на землі
+class StreetLabel extends Node2D:
+	var text := ""
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var at := Vector2(-w / 2.0, 4).round()
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color8(30, 34, 52, 200))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color8(250, 246, 214))
 
 # ---------------------------------------------------------------- допоміжне
 ## Об'єкт зі спрайтом, «ноги» якого (foot_y — рядок пікселів у картинці) стоять у точці pos.
