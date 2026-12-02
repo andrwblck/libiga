@@ -313,7 +313,7 @@ def buildings(ways, node_tags):
 MS_SRC = os.path.join(HERE, "city", "ms_buildings.geojsonl.gz")
 
 
-def add_ms_buildings(blds, ground):
+def add_ms_buildings(blds, ground, plaza=None):
     """Додає будинки Microsoft, які не перекриваються з будівлями OSM і не стоять на дорозі чи льоду."""
     import gzip
     if not os.path.exists(MS_SRC):
@@ -339,6 +339,8 @@ def add_ms_buildings(blds, ground):
         if occ[y0:y1 + 1, x0:x1 + 1].mean() > 0.12:
             continue                                     # уже є в OSM
         cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+        if plaza and ((cx - plaza[0]) / (PLAZA[0] + 60)) ** 2 + ((cy - plaza[1]) / (PLAZA[1] + 60)) ** 2 <= 1.0:
+            continue                                     # площу лишаємо вільною
         g = ground[min(H - 1, int(cy // TILE)), min(W - 1, int(cx // TILE))]
         if g in (ROAD, STREET, ICE):
             continue
@@ -606,13 +608,13 @@ def main():
     ground, fine = rasterize(ways, rels)
     blds = buildings(ways, node_tags)
     n_osm = len(blds)
-    n_ms = add_ms_buildings(blds, ground)
-    print("будівель з OSM %d, додано з Microsoft Building Footprints %d" % (n_osm, n_ms))
-    bmask = building_mask(blds)
-    # центральна площа: мощений майданчик перед ратушею (в OSM для Заставни не позначений)
     hall_ll = next(ll for ll, t in node_tags if t.get("amenity") == "townhall")
     hx, hy = to_px(*hall_ll)
     plaza = (hx + 20, hy + 70)
+    n_ms = add_ms_buildings(blds, ground, plaza)
+    print("будівель з OSM %d, додано з Microsoft Building Footprints %d" % (n_osm, n_ms))
+    bmask = building_mask(blds)
+    # центральна площа: мощений майданчик перед ратушею (в OSM для Заставни не позначений)
     yy, xx = np.mgrid[0:H * S, 0:W * S]
     k = S / TILE
     in_plaza = ((xx - plaza[0] * k) / (PLAZA[0] * k)) ** 2 + ((yy - plaza[1] * k) / (PLAZA[1] * k)) ** 2 <= 1.0
