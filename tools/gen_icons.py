@@ -5,7 +5,7 @@ from PIL import Image
 
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 bg = Image.open(os.path.join(A, "title_bg.png")).convert("RGBA")
-hero = Image.open(os.path.join(A, "player.png")).convert("RGBA").crop((48 * 8, 0, 48 * 9, 64))  # герой з банкою
+hero = Image.open(os.path.join(A, "player.png")).convert("RGBA").crop((48 * 10, 0, 48 * 11, 64))  # герой з банкою
 base = Image.new("RGBA", (64, 64))
 base.alpha_composite(bg.crop((280, 140, 344, 204)).resize((64, 64), Image.NEAREST))
 base.alpha_composite(hero.crop((0, 2, 48, 64)).resize((50, 62), Image.NEAREST), (7, 2))

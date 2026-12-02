@@ -8,13 +8,13 @@ extends CharacterBody2D
 # кадри в assets/player.png — усі дивляться ПРАВОРУЧ, вліво дзеркалимо
 # (див. tools/hero_actions.py)
 const FRAME_IDLE := 0
-const FRAMES_WALK := [1, 2, 3, 4]
-const FRAMES_FLEX := [5, 6, 7]       # 5 — радіє улову (кулаки вгору)
-const FRAME_IDLE_JAR := 8
-const FRAMES_WALK_JAR := [9, 10, 11, 12]
-const FRAME_WINDUP := 13
-const FRAME_THROW := 14
-const WALK_FPS := 7.0
+const FRAMES_WALK := [1, 2, 3, 4, 5, 6]
+const FRAMES_FLEX := [7, 8, 9]       # 7 — радіє улову (кулаки вгору)
+const FRAME_IDLE_JAR := 10
+const FRAMES_WALK_JAR := [11, 12, 13, 14, 15, 16]
+const FRAME_WINDUP := 17
+const FRAME_THROW := 18
+const WALK_FPS := 10.0
 const HAND := Vector2(9, -16)       # передня рука стоячого героя відносно ніг (для вудки)
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
@@ -156,7 +156,7 @@ func _footsteps() -> void:
 	if k == last_step:
 		return
 	last_step = k
-	if k != 0 and k != 2:
+	if k != 0 and k != 3:
 		return
 	var world = get_tree().get_first_node_in_group("world")
 	last_surface = world.surface_at(global_position) if world else "snow"

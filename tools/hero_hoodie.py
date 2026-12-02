@@ -5,8 +5,8 @@
 Запуск: python3 tools/hero_hoodie.py   (потрібні pillow, numpy, scipy)
 
 Кадри player.png (48x64, усі дивляться ПРАВОРУЧ; вліво гра дзеркалить):
-  0 стоїть   1-4 крок   5-7 пози (5 — радіє улову)
-  8 стоїть з банкою   9-12 крок з банкою   13 замах банкою   14 кидок (рука вперед)
+  0 стоїть   1-6 крок (ноги домальовані циклом кроку)   7-9 пози (7 — радіє улову)
+  10 стоїть з банкою   11-16 крок з банкою   17 замах банкою   18 кидок (рука вперед)
 """
 import os
 import numpy as np
@@ -133,6 +133,66 @@ def motion_lines(fr):
     return fr
 
 
+HIP_Y = 36                       # з цього рядка (у кадрі 48x48) починаються штани
+PANTS_F, PANTS_B = (38, 40, 52, 255), (18, 20, 28, 255)      # передня нога світліша, задня темніша
+PANTS_F_HI = (60, 62, 76, 255)
+# кросівок (носок праворуч): . — порожньо, L — світлий верх, M — сірий, S — біла підошва, D — темний край
+SHOE_ART = ["..LL...",
+            ".LLLLL.",
+            "MMMLLLL",
+            "SSSSSSS"]
+SHOE_COL = {"L": (200, 206, 212, 255), "M": (140, 148, 158, 255), "S": (236, 238, 240, 255)}
+SHOE_COL_B = {"L": (150, 156, 164, 255), "M": (104, 110, 120, 255), "S": (176, 180, 186, 255)}
+# цикл кроку на 6 кадрів для задньої ноги (передня — зі зсувом на 3 кадри):
+# зміщення стопи від стегна, підйом стопи; поки нога в повітрі — коліно зігнуте вперед
+STEP_DX = [-6, -3, 1, 5, 2, -2]
+STEP_LIFT = [0, 2, 3, 0, 0, 0]
+BOB = [0, -1, 0, 0, -1, 0]
+
+
+def _limb(fr, a, b, col, w=3):
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) * 2 + 1
+    for i in range(n + 1):
+        t = i / n
+        cx = a[0] + (b[0] - a[0]) * t
+        cy = a[1] + (b[1] - a[1]) * t
+        x0 = int(round(cx - w / 2))
+        fr[int(round(cy)), x0:x0 + w] = col
+
+
+def _leg(fr, hip_x, dx, lift, pants, shoe_col, hi=None):
+    sole = F - 2 - lift                                   # рядок підошви
+    ax = hip_x + dx                                       # щиколотка
+    ay = sole - 3
+    if lift > 0:                                          # нога в повітрі: коліно вперед, гомілка назад
+        knee = (hip_x + max(dx, 0) + 3, HIP_Y + 4)
+    else:
+        knee = ((hip_x + ax) / 2 + 0.5, (HIP_Y + ay) / 2)
+    _limb(fr, (hip_x, HIP_Y), knee, pants)
+    _limb(fr, knee, (ax, ay), pants)
+    if hi is not None:
+        _limb(fr, (hip_x + 1, HIP_Y), (knee[0] + 1, knee[1]), hi, 1)
+    for r, row in enumerate(SHOE_ART):
+        for c, ch in enumerate(row):
+            if ch != ".":
+                fr[sole - 3 + r, ax - 3 + c] = shoe_col[ch]
+
+
+def synth_walk(idle):
+    """Ходьба з «стоїть»: верх лишаємо, ноги малюємо циклом кроку (одна в опорі, друга переноситься)."""
+    frames = []
+    upper = idle.copy()
+    upper[HIP_Y:] = 0
+    for k in range(6):
+        fr = np.zeros_like(idle)
+        b = BOB[k]
+        fr[max(0, b):HIP_Y + b] = upper[max(0, -b):HIP_Y]   # корпус трохи підскакує
+        fk = (k + 3) % 6
+        _leg(fr, 21, STEP_DX[k], STEP_LIFT[k], PANTS_B, SHOE_COL_B)                 # задня нога
+        _leg(fr, 25, STEP_DX[fk], STEP_LIFT[fk], PANTS_F, SHOE_COL, PANTS_F_HI)     # передня нога
+        frames.append(outline(fr))
+    return frames
+
 def main():
     src = cut_frames()
     assert len(src) == 13, len(src)
@@ -141,14 +201,15 @@ def main():
     for s in src:
         sm = shrink(s, scale)
         small.append(place(sm, head_cx(sm)))
-    idle, walk, poses, hands = small[0], small[2:6], small[6:9], small[9:13]
+    idle, poses, hands = small[0], small[6:9], small[9:13]
+    walk = synth_walk(idle)   # у референсі ноги в усіх кадрах ходьби однаково розставлені — домальовуємо
     global HAND_IDLE
     x0, y0, x1, y1, _ = hand_box(idle)
     HAND_IDLE = ((x0 + x1) // 2, y0)
     cheer = hands[1]                                                    # кулаки вгору — радіє
-    frames = [idle] + walk + [cheer, poses[0], poses[2]]               # 0, 1-4, 5-7
-    frames += [with_jar(idle)] + [with_jar(w) for w in walk]      # 8, 9-12
-    frames += [with_jar(hands[0], above=True), motion_lines(hands[2])]  # 13, 14
+    frames = [idle] + walk + [cheer, poses[0], poses[2]]               # 0, 1-6, 7-9
+    frames += [with_jar(idle)] + [with_jar(w) for w in walk]      # 10, 11-16
+    frames += [with_jar(hands[0], above=True), motion_lines(hands[2])]  # 17, 18
     pad = lambda f: np.concatenate([np.zeros((FH - F, F, 4), np.uint8), f])
     sheet = np.concatenate([pad(f) for f in frames], axis=1)
     Image.fromarray(sheet, "RGBA").save(os.path.join(ASSETS, "player.png"))
