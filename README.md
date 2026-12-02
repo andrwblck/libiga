@@ -1,4 +1,4 @@
-# Libiga RPG — 2D піксельна RPG на Godot 4
+# Grand Thastavna — 2D піксельна RPG на Godot 4
 
 ![Карта](map_preview.png)
 
@@ -15,7 +15,7 @@
 2. **Branch:** `web-build`
 3. **Build Command:** залиш порожнім
 4. **Publish Directory:** `.`
-5. **Create Static Site** — Render дасть посилання на кшталт `https://libiga.onrender.com`
+5. **Create Static Site** — Render дасть посилання на кшталт `https://grand-thastavna.onrender.com` (назву сайту задаєш сам)
 
 Далі кожен пуш оновлює сайт сам (Render помічає нову збірку в `web-build`).
 

@@ -19,14 +19,19 @@ func _ready() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg)
 
+	var grand := Label.new()
+	grand.text = "GRAND"
+	grand.position = Vector2(24, 6)
+	_style(grand, 18, Color("f0ece0"), 6)
+	add_child(grand)
 	var title := Label.new()
-	title.text = "LIBIGA"
-	title.position = Vector2(22, 14)
-	_style(title, 40, Color("fbe14a"), 8)
+	title.text = "THASTAVNA"
+	title.position = Vector2(22, 22)
+	_style(title, 34, Color("fbe14a"), 8)
 	add_child(title)
 	var sub := Label.new()
 	sub.text = "піксельна RPG"
-	sub.position = Vector2(26, 62)
+	sub.position = Vector2(26, 64)
 	_style(sub, 12, Color("f0ece0"), 4)
 	add_child(sub)
 

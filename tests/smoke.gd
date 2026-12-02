@@ -566,8 +566,8 @@ func _ready() -> void:
 	for w_id in Game.START_GIFTS:  # кожен подарунок має картинку і стоїть у шафі
 		assert(w_wr._tex(w_id) != null and w_wr.ITEMS.has(w_id), "подарунок %s без картинки чи не в шафі" % w_id)
 	# старе збереження: прибрані подарунки зникають, нові стартові доходять один раз
-	Game.apply_save({"gifts": {"woody_pop": 1, "book_misha": 1, "leb1ga_pop": 1}, "gifts_granted": ["woody_pop", "book_misha", "leb1ga_pop"]})
-	assert(not Game.gifts.has("book_misha") and not Game.gifts.has("leb1ga_pop"), "прибрані подарунки лишились у збереженні")
+	Game.apply_save({"gifts": {"woody_pop": 1, "book_misha": 1, "old_gift": 1}, "gifts_granted": ["woody_pop", "book_misha", "old_gift"]})
+	assert(not Game.gifts.has("book_misha") and not Game.gifts.has("old_gift"), "прибрані подарунки лишились у збереженні")
 	assert(Game.gifts.get("raptor", 0) == 1 and Game.gifts.get("woody_pop", 0) == 1, "нові подарунки не дійшли в старе збереження")
 	Game.gifts.erase("raptor")
 	Game.save_game()
