@@ -344,6 +344,13 @@ func apply_save(data: Dictionary) -> void:
 	fish_value = int(data.get("fish_value", 0))
 	seeds = _int_dict(data.get("seeds", {}), CROPS)
 	produce = _int_dict(data.get("produce", {}), CROPS)
+	selected_seed = data.get("selected_seed", "radish")
+	if not CROPS.has(selected_seed):
+		selected_seed = "radish"
+	water = int(data.get("water", 0))
+	day = int(data.get("day", 1))
+	hour = float(data.get("hour", 7.0))
+	mice_caught = int(data.get("mice_caught", 0))
 	reputation = int(data.get("reputation", 50))
 	bank = int(data.get("bank", 0))
 	delivered_total = int(data.get("delivered_total", 0))
