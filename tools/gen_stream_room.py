@@ -1,8 +1,7 @@
 """Стрім-кімната «з кусків» за референсом користувача (tools/stream_room_ref.jpg — скриншот з телефона).
 Ріже картинку на шари, щоб стрімер був персонажем:
   stream_bg.png    — кімната без стрімера і пса (місце під ними зафарбоване), без позначок фломастером
-  stream_torso.png — тулуб стрімера (дихає)
-  stream_head.png  — голова з навушниками (киває, мотає головою)
+  (героя поверх кімнати — голову і тулуб у худі — малює tools/gen_stream_hero.py)
 Пса на картинці зафарбовуємо (у грі його немає).
 Запуск: python3 tools/gen_stream_room.py   (pillow, numpy, opencv-python-headless)"""
 import os
@@ -73,8 +72,7 @@ def main():
         Image.fromarray(out, "RGBA").save(os.path.join(A, name))
         print(f"{name}: x={x0} y={y0} w={x1 - x0} h={y1 - y0}")
 
-    piece(torso_mask, "stream_torso.png")
-    piece(head_mask, "stream_head.png")
+    # героя в кімнаті малює tools/gen_stream_hero.py (stream_head.png, stream_torso.png)
     print("ok")
 
 

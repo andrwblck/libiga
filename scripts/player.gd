@@ -8,14 +8,14 @@ extends CharacterBody2D
 # кадри в assets/player.png — усі дивляться ПРАВОРУЧ, вліво дзеркалимо
 # (див. tools/hero_actions.py)
 const FRAME_IDLE := 0
-const FRAMES_WALK := [1, 2, 3, 4, 5, 6]
-const FRAMES_FLEX := [7, 8, 9]
-const FRAME_IDLE_JAR := 10
-const FRAMES_WALK_JAR := [11, 12, 13, 14, 15, 16]
-const FRAME_WINDUP := 17
-const FRAME_THROW := 18
-const WALK_FPS := 10.0
-const HAND := Vector2(9, -18)       # права рука стоячого героя відносно ніг (для вудки)
+const FRAMES_WALK := [1, 2, 3, 4]
+const FRAMES_FLEX := [5, 6, 7]       # 5 — радіє улову (кулаки вгору)
+const FRAME_IDLE_JAR := 8
+const FRAMES_WALK_JAR := [9, 10, 11, 12]
+const FRAME_WINDUP := 13
+const FRAME_THROW := 14
+const WALK_FPS := 7.0
+const HAND := Vector2(9, -16)       # передня рука стоячого героя відносно ніг (для вудки)
 const THROW_HAND := Vector2(20, -23) # кулак на кадрі кидка
 
 const JAR := preload("res://scripts/jar.gd")
@@ -152,11 +152,11 @@ func _footsteps() -> void:
 	if anim_time <= 0.0:
 		last_step = -1
 		return
-	var k := int(anim_time * WALK_FPS) % 6
+	var k := int(anim_time * WALK_FPS) % FRAMES_WALK_JAR.size()
 	if k == last_step:
 		return
 	last_step = k
-	if k != 0 and k != 3:
+	if k != 0 and k != 2:
 		return
 	var world = get_tree().get_first_node_in_group("world")
 	last_surface = world.surface_at(global_position) if world else "snow"
@@ -177,7 +177,7 @@ func _update_sprite() -> void:
 	elif fishing != Fishing.NONE or tool.visible:
 		sprite.frame = FRAME_IDLE  # руки зайняті вудкою чи інструментом, без банки
 	elif anim_time > 0.0:
-		sprite.frame = FRAMES_WALK_JAR[int(anim_time * WALK_FPS) % 6]
+		sprite.frame = FRAMES_WALK_JAR[int(anim_time * WALK_FPS) % FRAMES_WALK_JAR.size()]
 	else:
 		sprite.frame = FRAME_IDLE_JAR
 
@@ -496,7 +496,7 @@ func _show_catch(frame: int) -> void:
 	at.region = Rect2(frame * 32, 0, 32, 16)
 	catch_icon.texture = at
 	catch_icon.show()
-	_pose(FRAMES_FLEX[1], 1.2)  # радіє улову
+	_pose(FRAMES_FLEX[0], 1.2)  # радіє улову
 	get_tree().create_timer(1.5).timeout.connect(catch_icon.hide)
 
 # ---------------------------------------------------------------- здоров'я

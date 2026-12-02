@@ -13,8 +13,8 @@ const MISSED_TOXIC_REP := 4
 
 # Сцена — шари кімнати 480x268 (tools/gen_stream_room.py). Координати нижче — у пікселях цієї картинки.
 const STAGE := Vector2(480, 268)
-const TORSO_RECT := Rect2(183, 173, 125, 41)   # де лежить вирізаний тулуб
-const HEAD_RECT := Rect2(204, 105, 82, 77)     # де лежить вирізана голова
+const TORSO_RECT := Rect2(174, 168, 144, 64)   # де лежить вирізаний тулуб
+const HEAD_RECT := Rect2(199, 107, 90, 75)     # де лежить вирізана голова
 const NECK := Vector2(244, 178)                # голова обертається навколо шиї
 const LIKE_AT := Vector2(103, 236)             # зелена позначка на референсі
 const BAN_AT := Vector2(102, 160)              # червона позначка

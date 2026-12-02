@@ -36,7 +36,7 @@ put("terrace_furniture", 200, 190)
 put("bush", 130, 170)
 put("xmas_tree", 150, 200)
 put("snowman", 335, 236)
-put("player", 250, 236, (48 * 19, 0, 48 * 20, 64))  # герой з псом на плечах
+put("player", 250, 236, (48 * 8, 0, 48 * 9, 64))  # герой з банкою
 # легке затемнення зліва під заголовок
 shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 for x in range(W):

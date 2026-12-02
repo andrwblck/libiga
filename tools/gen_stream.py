@@ -1,6 +1,6 @@
 """Іконки кнопок стріму (лайк/бан) + запасний намальований варіант кімнати.
 Запуск: python3 tools/gen_stream.py
-Героя для камери вирізаємо з великої фігури на референсі (та сама картинка, що для cut_reference.py)."""
+Героя для камери малює tools/gen_stream_hero.py."""
 import math, os, random, sys
 import numpy as np
 from PIL import Image
@@ -94,54 +94,6 @@ def room():
     polygon(c, [(186, 60), (294, 60), (300, 200), (180, 200)], C(20, 18, 24))
     rect(c, 200, 70, 80, 6, C(36, 32, 40))
     save(c, "stream_room.png")
-
-
-def hero(ref):
-    """Великий герой з референсу: голова і торс, ~150 px заввишки."""
-    a = np.asarray(Image.open(ref).convert("RGB")).astype(int)
-    sat = a.max(2) - a.min(2)
-    lum = a.mean(2)
-    lab, _ = ndimage.label((sat < 16) & (lum > 128))
-    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
-    fg = ndimage.binary_opening(~np.isin(lab, list(edge)), iterations=2)
-    figs, n = ndimage.label(fg)
-    sizes = ndimage.sum(fg, figs, range(1, n + 1))
-    big = int(np.argmax(sizes)) + 1
-    sl = ndimage.find_objects(figs)[big - 1]
-    y0, y1 = sl[0].start, sl[0].start + int((sl[0].stop - sl[0].start) * 0.62)  # голова + торс + руки
-    x0, x1 = sl[1].start, sl[1].stop
-    crop = np.dstack([a[y0:y1, x0:x1], (figs[y0:y1, x0:x1] == big) * 255]).astype(float)
-    crop[..., :3] *= crop[..., 3:4] / 255
-    h = 160
-    w = round(crop.shape[1] * h / crop.shape[0])
-    small = np.asarray(Image.fromarray(crop.astype(np.uint8), "RGBA").resize((w, h), Image.BOX)).astype(float)
-    al = small[..., 3:4]
-    rgb = np.where(al > 0, small[..., :3] * 255 / np.maximum(al, 1), 0)
-    c = np.dstack([np.clip(rgb, 0, 255), (al[..., 0] > 110) * 255]).astype(np.uint8)
-    # рожеве підсвічування з боків (як у кімнаті)
-    for x in range(w):
-        k = max(0.0, (abs(x - w / 2) / (w / 2)) - 0.55) * 0.5
-        m = c[:, x, 3] > 0
-        c[m, x, :3] = np.clip(c[m, x, :3] * (1 - k) + np.array([255, 90, 200]) * k, 0, 255).astype(np.uint8)
-    # навушники: дуга над головою і чашки на вухах
-    out = np.zeros((h + 10, w + 20, 4), dtype=np.uint8)
-    out[10:, 10:w + 10] = c
-    ys, xs = np.nonzero(c[:70, :, 3] > 0)
-    top = ys.min()
-    head = xs[ys < top + 40]
-    hx0, hx1 = head.min() + 10, head.max() + 10
-    hcx = (hx0 + hx1) / 2
-    hr = (hx1 - hx0) / 2 + 3
-    for t in range(0, 181, 2):
-        ang = math.radians(t)
-        x = hcx - math.cos(ang) * hr
-        y = 10 + top + 22 - math.sin(ang) * (hr * 0.75)
-        rect(out, int(x) - 1, int(y) - 1, 4, 4, C(28, 26, 32))
-    for sx in (hx0 - 3, hx1 - 6):
-        rect(out, int(sx), 10 + top + 22, 10, 18, C(22, 20, 26)); rect(out, int(sx) + 2, 10 + top + 24, 2, 12, C(70, 66, 80))
-    outline(out)
-    save(out, "stream_hero.png")
-    print("герой у камері:", out.shape[1], "x", out.shape[0])
 
 
 def desk_and_mic():

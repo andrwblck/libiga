@@ -1,12 +1,5 @@
-"""Збирає assets/player.png з базових кадрів (assets/player_base.png) і домальовує дії:
-скляну банку в руці, замах, кидок. Також малює assets/jar.png (снаряд) і assets/rod.png (вудка).
-
-Запуск: python3 tools/hero_actions.py   (потрібні pillow, numpy)
-
-Кадри player.png (48x64, усі дивляться ПРАВОРУЧ; вліво гра дзеркалить; зверху 16 px запасу):
-  0 стоїть   1-6 крок (ноги домальовані)   7-9 біцепс
-  10 стоїть з банкою   11-16 крок з банкою   17 замах банкою   18 кидок (рука вперед)
-"""
+"""Спільні шматки для героя: банка (jar.png), вудка (rod.png), накладання спрайтів.
+Самого героя збирає tools/hero_hoodie.py (він імпортує цей файл)."""
 import os
 import numpy as np
 from PIL import Image
@@ -231,28 +224,3 @@ def walk_cycle(src):
         fr[n & ~a & below & (fr[..., 3] == 0)] = OUTLINE
         frames.append(fr)
     return frames
-
-
-def main():
-    base = np.asarray(Image.open(os.path.join(ASSETS, "player_base.png")).convert("RGBA")).copy()
-    frames = [base[:, i * F:(i + 1) * F].copy() for i in range(6)]
-    idle, walk_src, flex_a = frames[0], frames[1], frames[3]
-    walk = walk_cycle(idle)  # рівна поза «стоїть» + домальовані ноги — без стрибка при старті ходьби
-    throw, hand = throw_frame(walk[0])
-    pad = lambda f: np.concatenate([np.zeros((PAD, F, 4), dtype=np.uint8), f])
-    sheet_frames = [idle] + walk + frames[3:6]                      # 0, 1-6, 7-9
-    sheet_frames += [with_jar(idle)] + [with_jar(w) for w in walk]  # 10, 11-16
-    sheet_frames += [with_jar(flex_a, above=True), throw]           # 17, 18
-    sheet_frames = [pad(f) for f in sheet_frames]
-    frames = sheet_frames
-    sheet = np.concatenate(frames, axis=1)
-    Image.fromarray(sheet, "RGBA").save(os.path.join(ASSETS, "player.png"))
-    Image.fromarray(jar_image(), "RGBA").save(os.path.join(ASSETS, "jar.png"))
-    Image.fromarray(rod_image(), "RGBA").save(os.path.join(ASSETS, "rod.png"))
-    # де права рука стоячого героя (для вудки) — щоб підставити в player.gd
-    x0, y0, x1, y1, _ = hand_box(idle, True)
-    print("frames:", len(frames), "| рука для вудки:", ((x0 + x1) // 2, (y0 + y1) // 2), "| кидок з руки:", hand)
-
-
-if __name__ == "__main__":
-    main()
