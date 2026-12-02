@@ -1,7 +1,6 @@
 extends Node
-## Глобальний стан гри (autoload "Game"). Доступний з будь-якого скрипта як Game.gold тощо.
+## Глобальний стан гри (autoload "Game"). Доступний з будь-якого скрипта як Game.bank тощо.
 
-signal gold_changed(value: int)
 signal hp_changed(hp: int, max_hp: int)
 signal fish_changed(count: int, value: int)
 signal toast(text: String)
@@ -10,36 +9,12 @@ signal dialogue_finished
 signal inventory_changed
 signal day_changed(day: int)
 
-## Город. Справжні сорти, які продають в Україні.
-## days — скільки политих днів до врожаю, seed — ціна насіння, sell — ціна за 1 шт., yield — скільки збираєш,
-## pest — чи любить цю культуру колорадський жук, idx — ряд у assets/crops.png і кадр в іконках
-const CROPS := {
-	"radish": {"idx": 0, "short": "Редиска", "name": "Редиска «18 днів»", "days": 1, "seed": 3, "sell": 5, "yield": 3, "pest": false,
-		"joke": "Обіцяли 18 днів, а вона за ніч вигналась!"},
-	"cucumber": {"idx": 1, "short": "Огірок", "name": "Огірок «Зятьок F1»", "days": 2, "seed": 5, "sell": 6, "yield": 3, "pest": false,
-		"joke": "Зятьок вродив — теща буде задоволена."},
-	"zucchini": {"idx": 2, "short": "Кабачок", "name": "Кабачок «Цукеша»", "days": 3, "seed": 6, "sell": 11, "yield": 2, "pest": false,
-		"joke": "Цукеша! Буде ікра на всю зиму."},
-	"tomato": {"idx": 3, "short": "Помідор", "name": "Помідор «Пузата хата»", "days": 3, "seed": 8, "sell": 12, "yield": 3, "pest": true,
-		"joke": "Пузаті, як і обіцяли на пакетику."},
-	"potato": {"idx": 4, "short": "Картопля", "name": "Картопля «Синеглазка»", "days": 4, "seed": 6, "sell": 7, "yield": 5, "pest": true,
-		"joke": "Синеглазка вродила — колорадам дуля!"},
-	"watermelon": {"idx": 5, "short": "Кавун", "name": "Кавун «Огоньок»", "days": 5, "seed": 15, "sell": 75, "yield": 1, "pest": false,
-		"joke": "Кавун «Огоньок» — солодкий, аж горить!"},
-}
-const CROP_ORDER := ["radish", "cucumber", "zucchini", "tomato", "potato", "watermelon"]
-const CAN_MAX := 12
 const DAY_START := 6.0
 const HOURS_PER_SEC := 18.0 / 240.0  # доба (6:00 → 24:00) триває 4 хвилини
 
-var seeds := {}
-var produce := {}
-var selected_seed := "radish"
-var water := 0
 var day := 1
 var hour := 7.0
 var playing := false
-var mice_caught := 0
 var reputation := 50   # репутація у військових (0..100), росте за довезений вантаж
 
 # ---------------------------------------------------------------- банка, онлайн-магазин, пікап
@@ -165,14 +140,13 @@ func unload_slot(slot: int) -> void:
 ## Що можна спіймати: назва, кадр у assets/fish.png, ціна, шанс (вага),
 ## difficulty — наскільки важко виважити (0 легко … 1 дуже важко)
 const CATCH := [
-	{"name": "Карась", "frame": 0, "value": 5, "weight": 45, "difficulty": 0.25},
-	{"name": "Окунь", "frame": 1, "value": 8, "weight": 28, "difficulty": 0.45},
-	{"name": "Щука", "frame": 2, "value": 20, "weight": 12, "difficulty": 0.75},
-	{"name": "Сом", "frame": 3, "value": 50, "weight": 4, "difficulty": 0.95},
+	{"name": "Карась", "frame": 0, "value": 300, "weight": 45, "difficulty": 0.25},
+	{"name": "Окунь", "frame": 1, "value": 450, "weight": 28, "difficulty": 0.45},
+	{"name": "Щука", "frame": 2, "value": 1200, "weight": 12, "difficulty": 0.75},
+	{"name": "Сом", "frame": 3, "value": 3500, "weight": 4, "difficulty": 0.95},
 	{"name": "Старий кросівок", "frame": 4, "value": 0, "weight": 11, "difficulty": 0.1},
 ]
 
-var gold := 0
 var fish_count := 0
 var fish_value := 0
 var in_dialogue := false
@@ -198,7 +172,7 @@ var audio_enabled := DisplayServer.get_name() != "headless"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # звук і меню працюють і на паузі
-	reset_farm()
+	reset_progress()
 	_setup_inputs()
 	AudioServer.set_bus_mute(0, false)
 	_load_settings()
@@ -308,9 +282,8 @@ func save_game() -> void:
 		return
 	var data := {
 		"version": SAVE_VERSION,
-		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
-		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
-		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
+		"fish_count": fish_count, "fish_value": fish_value,
+		"day": day, "hour": hour, "reputation": reputation,
 		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots,
 		"delivered_total": delivered_total,
 		"world": world.save_state(),
@@ -339,18 +312,10 @@ func delete_save() -> void:
 
 ## Глобальний стан із збереження; світ (город, герой...) — коли main збудується
 func apply_save(data: Dictionary) -> void:
-	gold = int(data.get("gold", 0))
 	fish_count = int(data.get("fish_count", 0))
 	fish_value = int(data.get("fish_value", 0))
-	seeds = _int_dict(data.get("seeds", {}), CROPS)
-	produce = _int_dict(data.get("produce", {}), CROPS)
-	selected_seed = data.get("selected_seed", "radish")
-	if not CROPS.has(selected_seed):
-		selected_seed = "radish"
-	water = int(data.get("water", 0))
 	day = int(data.get("day", 1))
 	hour = float(data.get("hour", 7.0))
-	mice_caught = int(data.get("mice_caught", 0))
 	reputation = int(data.get("reputation", 50))
 	bank = int(data.get("bank", 0))
 	delivered_total = int(data.get("delivered_total", 0))
@@ -400,7 +365,7 @@ func _setup_inputs() -> void:
 		"attack": [KEY_SPACE, KEY_J],
 		"interact": [KEY_E, KEY_ENTER],
 		"pause": [KEY_ESCAPE, KEY_P],
-		"next_seed": [KEY_Q, KEY_TAB],
+		"sprint": [KEY_SHIFT],
 	}
 	for action in map:
 		if not InputMap.has_action(action):
@@ -410,9 +375,8 @@ func _setup_inputs() -> void:
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
 
-# ---------------------------------------------------------------- город і час
-func reset_farm() -> void:
-	mice_caught = 0
+# ---------------------------------------------------------------- стан нової гри і час
+func reset_progress() -> void:
 	delivered_total = 0
 	reputation = 50
 	bank = 0
@@ -421,10 +385,6 @@ func reset_farm() -> void:
 	car_slots = []
 	car_slots.resize(CAR_SLOTS)
 	car_slots.fill("")
-	seeds = {"radish": 4, "cucumber": 3, "zucchini": 2, "tomato": 2}
-	produce = {}
-	selected_seed = "radish"
-	water = 0
 	day = 1
 	hour = 7.0
 
@@ -447,50 +407,6 @@ func clock_text() -> String:
 	var m := int((hour - h) * 60.0) / 10 * 10
 	return "День %d · %02d:%02d" % [day, h % 24, m]
 
-func cycle_seed() -> void:
-	var have := CROP_ORDER.filter(func(id): return seeds.get(id, 0) > 0)
-	if have.is_empty():
-		show_toast("Насіння нема. Купи у Баби Галі біля городу")
-		return
-	var i := have.find(selected_seed)
-	selected_seed = have[(i + 1) % have.size()]
-	inventory_changed.emit()
-	show_toast("Садитиму: %s (є %d)" % [CROPS[selected_seed]["name"], seeds[selected_seed]])
-
-func add_item(dict_name: String, id: String, n: int) -> void:
-	var d: Dictionary = seeds if dict_name == "seeds" else produce
-	d[id] = d.get(id, 0) + n
-	if d[id] <= 0:
-		d.erase(id)
-	inventory_changed.emit()
-
-func produce_value() -> int:
-	var total := 0
-	for id in produce:
-		total += produce[id] * CROPS[id]["sell"]
-	return total
-
-func sell_produce() -> int:
-	var earned := produce_value()
-	produce.clear()
-	add_gold(earned)
-	inventory_changed.emit()
-	return earned
-
-func buy_seed(id: String) -> bool:
-	var price: int = CROPS[id]["seed"]
-	if gold < price:
-		return false
-	add_gold(-price)
-	add_item("seeds", id, 1)
-	if seeds.get(selected_seed, 0) == 0:
-		selected_seed = id
-	return true
-
-func add_gold(amount: int) -> void:
-	gold += amount
-	gold_changed.emit(gold)
-
 func roll_catch() -> Dictionary:
 	var total := 0
 	for c in CATCH:
@@ -508,10 +424,10 @@ func add_catch(item: Dictionary) -> void:
 		fish_value += item["value"]
 	fish_changed.emit(fish_count, fish_value)
 
-## Продати весь улов — повертає скільки золота отримано
+## Продати весь улов — гривні йдуть на банку, повертає скільки виручено
 func sell_fish() -> int:
 	var earned := fish_value
-	add_gold(earned)
+	add_bank(earned)
 	fish_count = 0
 	fish_value = 0
 	fish_changed.emit(fish_count, fish_value)
@@ -532,8 +448,7 @@ func new_game() -> void:
 	delete_save()
 	pending_world = {}
 	return_note = ""
-	reset_farm()
-	gold = 0
+	reset_progress()
 	fish_count = 0
 	fish_value = 0
 	in_dialogue = false

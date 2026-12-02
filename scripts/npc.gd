@@ -1,12 +1,10 @@
 extends StaticBody2D
-## Бурчун — зелений кошлатий буркотун. Ненавидить зиму, свята і мишей.
-## Купує рибу і дає квест: прогнати мишей з городу.
+## Бурчун — зелений кошлатий буркотун біля ратуші. Ненавидить зиму і свята.
+## Купує рибу з ополонок — гривні йдуть на банку.
 
 @export var npc_name := "Бурчун"
-@export var reward := 40
-const GOAL := 6
 
-var quest_done := false
+var met := false
 var anim := 0.0
 
 @onready var sprite: Sprite2D = $Sprite
@@ -21,18 +19,12 @@ func talk() -> void:
 		var n := Game.fish_count
 		var earned := Game.sell_fish()
 		Game.sfx("coin")
-		lines.append("Хм. %d риб. Гаразд, %d золота. І не кажи нікому, що я добрий." % [n, earned])
-	if quest_done:
-		lines.append("Мишей нема, свята нема — ідеально. Йди собі.")
-		lines.append("І гірлянду свою вимкни. Блимає.")
-	elif Game.mice_caught >= GOAL:
-		quest_done = true
-		Game.add_gold(reward)
-		Game.sfx("quest")
-		lines.append("Ти прогнав %d мишей? Тримай %d золота. Не звикай." % [Game.mice_caught, reward])
+		lines.append("Хм. %d риб. Гаразд, %s на банку. І не кажи нікому, що я добрий." % [n, Game.money(earned)])
+	elif not met:
+		met = true
+		lines.append("Ненавиджу зиму. І свята. І ялинку на площі — блимає.")
+		lines.append("Риби хочу. Ополонки є на ставках: великий — на схід від центру, ще кілька — на півночі.")
+		lines.append("Принесеш — заплачу. Гроші підуть на банку, на Новій Пошті замовиш щось для наших.")
 	else:
-		lines.append("Ненавиджу зиму. І свята. І гірлянду на твоїй хаті.")
-		lines.append("Але мишей ненавиджу найбільше — гризуть твої огірки, а хрумтять мені під вухом.")
-		lines.append("Прожени %d мишей банками з городу. Поки що: %d." % [GOAL, Game.mice_caught])
-		lines.append("Рибу з ополонки неси — куплю. Неохоче.")
+		lines.append("Без риби не підходь. Ополонки — на ставках. Іди, іди.")
 	Game.start_dialogue(npc_name, lines)

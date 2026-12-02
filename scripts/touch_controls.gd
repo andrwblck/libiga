@@ -1,5 +1,5 @@
 extends Control
-## Сенсорне керування для телефонів: джойстик (ліва половина екрана) і кнопки праворуч.
+## Сенсорне керування для телефонів: джойстик (ліва половина екрана; до упору — біг) і кнопки праворуч.
 ## На ПК без сенсорного екрана — сховано.
 
 # позиції рахуються від країв екрана (_layout), бо екран буває ширший за 16:9
@@ -10,13 +10,13 @@ var ATTACK_POS := Vector2(435, 216)
 var TALK_POS := Vector2(393, 174)
 var FULL_POS := Vector2(459, 18)
 var PAUSE_POS := Vector2(429, 18)
-var SEED_POS := Vector2(352, 230)
 const BTN_RADIUS := 21.0
 
 var joy_touch := -1
 var joy_center := JOY_HOME
 var joy_knob := JOY_HOME
 var pressed := {}  # індекс дотику -> назва дії
+var sprinting := false  # джойстик до упору — «тримаємо Shift»
 var hidden_by_modal := false  # меню/магазин/пауза/інструкція — кнопки ховаються і не заважають
 
 func _layout() -> void:
@@ -24,7 +24,6 @@ func _layout() -> void:
 	JOY_HOME = Vector2(66 + EDGE_X, s.y - 66)
 	ATTACK_POS = Vector2(s.x - 45 - EDGE_X, s.y - 54)
 	TALK_POS = Vector2(s.x - 87 - EDGE_X, s.y - 96)
-	SEED_POS = Vector2(s.x - 128 - EDGE_X, s.y - 40)
 	FULL_POS = Vector2(s.x - 21 - EDGE_X, 18)
 	PAUSE_POS = Vector2(s.x - 51 - EDGE_X, 18)
 	if joy_touch == -1:
@@ -74,9 +73,6 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 	if e.pressed:
 		if e.position.distance_to(FULL_POS) < 16:
 			_toggle_fullscreen()
-		elif e.position.distance_to(SEED_POS) < 16:
-			_send_action("next_seed", true)
-			_send_action("next_seed", false)
 		elif e.position.distance_to(PAUSE_POS) < 14:
 			_send_action("pause", true)
 			_send_action("pause", false)
@@ -113,6 +109,10 @@ func _move_knob(pos: Vector2) -> void:
 	var offset := (pos - joy_center).limit_length(JOY_RADIUS)
 	joy_knob = joy_center + offset
 	var v := offset / JOY_RADIUS
+	var full := offset.length() >= JOY_RADIUS * 0.95
+	if full != sprinting:
+		sprinting = full
+		_send_action("sprint", full)
 	_set_axis("move_left", "move_right", v.x)
 	_set_axis("move_up", "move_down", v.y)
 	queue_redraw()
@@ -166,13 +166,14 @@ func _draw() -> void:
 	draw_circle(joy_center, JOY_RADIUS, FILL)
 	draw_arc(joy_center, JOY_RADIUS - 0.5, 0, TAU, 48, RING, 1.5)
 	_button(joy_knob, 13, joy_touch != -1)
+	if sprinting:
+		draw_arc(joy_center, JOY_RADIUS + 3.0, 0, TAU, 48, Color("fbe14a"), 2.0)
+		_label(font, joy_center + Vector2(-9, -JOY_RADIUS - 8), "БІГ", 9)
 	# кнопки дій
 	_button(ATTACK_POS, BTN_RADIUS, "attack" in held)
 	_label(font, ATTACK_POS + Vector2(-17, 4), "КИНУТИ", 9)
 	_button(TALK_POS, BTN_RADIUS - 3, "interact" in held)
 	_label(font, TALK_POS + Vector2(-4, 5), "E", 13)
-	_button(SEED_POS, 13, false)  # перемкнути насіння
-	_label(font, SEED_POS + Vector2(-4, 4), "Q", 11)
 	# повний екран і пауза
 	_button(FULL_POS, 11, false)
 	draw_rect(Rect2(FULL_POS - Vector2(6, 4), Vector2(12, 8)), RING, false, 1.5)

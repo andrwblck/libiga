@@ -1,6 +1,6 @@
 extends Node2D
 ## Порожня скляна банка, яку кидає герой. Летить дугою, крутиться,
-## б'є мишей поруч і розбивається на скалки. Через низький паркан городу перелітає.
+## б'є ворогів (група enemies), якщо вони є, і розбивається на скалки об стіни.
 
 const TEX := preload("res://assets/jar.png")
 const SPEED := 300.0
@@ -18,7 +18,7 @@ func _ready() -> void:
 	sprite.texture = TEX
 	sprite.position = Vector2(0, -START_HEIGHT)
 	add_child(sprite)
-	# промінь уперед — щоб банка билась об будинок, машину, дерева (шар 1; паркан на шарі 5 — перелітає)
+	# промінь уперед — банка б'ється об будинки, машину, дерева
 	ray.collision_mask = 1
 	ray.target_position = dir * 12
 	add_child(ray)

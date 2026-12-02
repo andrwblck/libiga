@@ -1,24 +1,15 @@
 extends CanvasLayer
-## Інтерфейс: серця HP, золото, улов, спливаючі повідомлення, вікно діалогу.
+## Інтерфейс: серця HP, улов, банка, годинник, спливаючі повідомлення, діалог, пошта (онлайн-магазин), пікап, пауза.
 
 var heart_tex: Texture2D = load("res://assets/heart.png")
 var hearts := HBoxContainer.new()
-var gold_label := Label.new()
 var fish_label := Label.new()
 var toast_label := Label.new()
 var toast_panel := PanelContainer.new()  # підказка з фоном (щоб не зливалась з HUD і світом)
 var toast_tween: Tween
 var toast_top := false  # підказка зараз угорі (бо відкрите меню)
 var clock_label := Label.new()
-var seed_label := Label.new()
-var water_label := Label.new()
-var seed_icon := TextureRect.new()
-var shop := PanelContainer.new()
-var shop_list := VBoxContainer.new()
-var shop_info := Label.new()
 var fade := ColorRect.new()
-const SEEDS_TEX := preload("res://assets/seeds.png")
-const PRODUCE_TEX := preload("res://assets/produce.png")
 var house_panel := PanelContainer.new()
 var bank_label := Label.new()
 var online_panel := PanelContainer.new()
@@ -42,11 +33,7 @@ func _ready() -> void:
 	hearts.add_theme_constant_override("separation", 0)
 	add_child(hearts)
 
-	gold_label.position = Vector2(4, 16)
-	gold_label.text = "Золото: 0"
-	_style_label(gold_label, Color("fbe14a"), 11)
-	add_child(gold_label)
-	fish_label.position = Vector2(4, 31)
+	fish_label.position = Vector2(4, 16)
 	fish_label.text = "Улов: 0"
 	_style_label(fish_label, Color("a8dcf0"), 11)
 	add_child(fish_label)
@@ -56,22 +43,13 @@ func _ready() -> void:
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_style_label(clock_label, Color("f0ece0"), 11)
 	add_child(clock_label)
-	seed_icon.position = Vector2(4, 47)
-	add_child(seed_icon)
-	seed_label.position = Vector2(22, 46)
-	_style_label(seed_label, Color("e8f0c0"), 10)
-	add_child(seed_label)
-	water_label.position = Vector2(4, 61)
-	_style_label(water_label, Color("8fd0ff"), 10)
-	add_child(water_label)
-	bank_label.position = Vector2(4, 75)
-	_style_label(bank_label, Color("ffb0d8"), 10)
+	bank_label.position = Vector2(4, 31)
+	_style_label(bank_label, Color("ffb0d8"), 11)
 	add_child(bank_label)
 	for pnl in [online_panel, car_panel, load_panel]:
 		pnl.add_theme_stylebox_override("panel", Menu.panel_style())
 		pnl.hide()
 		add_child(pnl)
-	_build_shop()
 	_build_house_menu()
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
 	fade.size = Vector2(480, 270)
@@ -137,7 +115,6 @@ func _ready() -> void:
 	_update_pause_sound()
 
 	Game.hp_changed.connect(_on_hp_changed)
-	Game.gold_changed.connect(_on_gold_changed)
 	Game.fish_changed.connect(_on_fish_changed)
 	Game.inventory_changed.connect(_on_inventory_changed)
 	_on_inventory_changed()
@@ -154,9 +131,8 @@ func _layout() -> void:
 	_place_toast()
 	dialogue_panel.position = Vector2((s.x - 270) / 2.0, s.y - 80)
 	pause_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 80)
-	shop.position = Vector2((s.x - 340) / 2.0, 22)
 
-# ---------------------------------------------------------------- город: HUD
+# ---------------------------------------------------------------- HUD
 func _process(_delta: float) -> void:
 	clock_label.text = Game.clock_text()
 	if toast_panel.modulate.a > 0.0 and _toast_on_top() != toast_top:
@@ -168,128 +144,27 @@ func _on_inventory_changed() -> void:
 		_fill_online()
 	if load_panel.visible:
 		_fill_load()
-	var id := Game.selected_seed
-	var n: int = Game.seeds.get(id, 0)
-	var at := AtlasTexture.new()
-	at.atlas = SEEDS_TEX
-	at.region = Rect2(Game.CROPS[id]["idx"] * 16, 0, 16, 16)
-	seed_icon.texture = at
-	seed_icon.modulate.a = 1.0 if n > 0 else 0.4
-	seed_label.text = "%s ×%d  (Q — інше)" % [Game.CROPS[id]["short"], n]
-	water_label.text = "Лійка: %d/%d" % [Game.water, Game.CAN_MAX]
-	if shop.visible:
-		_fill_shop()
 
-# ---------------------------------------------------------------- магазин Баби Галі
-func _build_shop() -> void:
-	shop.add_theme_stylebox_override("panel", Menu.panel_style())
-	shop.position = Vector2(70, 22)
-	shop.custom_minimum_size = Vector2(340, 0)
-	shop.process_mode = Node.PROCESS_MODE_ALWAYS
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	var title := Label.new()
-	title.text = "Баба Галя: насіння і скупка врожаю"
-	Menu._style(title, 12, Color("fbe14a"), 3)
-	v.add_child(title)
-	_style_label(shop_info, Color("f0ece0"), 10)
-	v.add_child(shop_info)
-	v.add_child(shop_list)
-	shop.add_child(v)
-	shop.hide()
-	add_child(shop)
-
-func open_shop() -> void:
-	Game.in_dialogue = true
-	_fill_shop()
-	shop.show()
-	Game.sfx("talk")
-
-func close_shop() -> void:
-	shop.hide()
-	Game.sfx("click")
-	Game.call_deferred("end_dialogue")
-
-func _fill_shop() -> void:
-	for c in shop_list.get_children():
-		c.queue_free()
-	shop_info.text = "Золото: %d   ·   урожаю на %d золота" % [Game.gold, Game.produce_value()]
-	for id in Game.CROP_ORDER:
-		var crop: Dictionary = Game.CROPS[id]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
-		var ic := TextureRect.new()
-		var at := AtlasTexture.new()
-		at.atlas = SEEDS_TEX
-		at.region = Rect2(crop["idx"] * 16, 0, 16, 16)
-		ic.texture = at
-		row.add_child(ic)
-		var lbl := Label.new()
-		lbl.text = "%s · %d дн. · є %d" % [crop["name"], crop["days"], Game.seeds.get(id, 0)]
-		lbl.custom_minimum_size = Vector2(222, 0)
-		_style_label(lbl, Color.WHITE, 9)
-		row.add_child(lbl)
-		var buy := Button.new()
-		buy.text = "Купити %d" % crop["seed"]
-		buy.custom_minimum_size = Vector2(76, 18)
-		Menu._style_button(buy)
-		buy.add_theme_font_size_override("font_size", 9)
-		buy.disabled = Game.gold < crop["seed"]
-		buy.pressed.connect(_on_buy.bind(id))
-		row.add_child(buy)
-		shop_list.add_child(row)
-	var bottom := HBoxContainer.new()
-	var sell := Button.new()
-	sell.text = "Продати урожай (+%d)" % Game.produce_value()
-	sell.disabled = Game.produce_value() == 0
-	sell.custom_minimum_size = Vector2(180, 22)
-	Menu._style_button(sell)
-	sell.add_theme_font_size_override("font_size", 10)
-	sell.pressed.connect(shop_sell)
-	bottom.add_child(sell)
-	var close := Button.new()
-	close.text = "Закрити"
-	close.custom_minimum_size = Vector2(90, 22)
-	Menu._style_button(close)
-	close.add_theme_font_size_override("font_size", 10)
-	close.pressed.connect(close_shop)
-	bottom.add_child(close)
-	shop_list.add_child(bottom)
-	close.call_deferred("grab_focus")
-
-func _on_buy(id: String) -> void:
-	if Game.buy_seed(id):
-		Game.sfx("coin")
-		Game.show_toast("Купив насіння: %s" % Game.CROPS[id]["name"])
-	_fill_shop()
-
-func shop_sell() -> void:
-	var earned := Game.sell_produce()
-	if earned > 0:
-		Game.sfx("coin")
-		Game.show_toast("Баба Галя купила урожай за %d золота. «Ой, які гарні!»" % earned)
-	_fill_shop()
-
-# ---------------------------------------------------------------- хата: магазин або сон
+# ---------------------------------------------------------------- Нова Пошта: онлайн-магазин
 func _build_house_menu() -> void:
 	house_panel.add_theme_stylebox_override("panel", Menu.panel_style())
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	var t := Label.new()
-	t.text = "Вдома"
+	t.text = "Нова Пошта"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Menu._style(t, 14, Color("fbe14a"), 4)
 	v.add_child(t)
 	_pause_button(v, "Онлайн-магазин", _on_house_online)
-	_pause_button(v, "Спати", _on_house_sleep)
 	_pause_button(v, "Назад", close_house_menu)
 	house_panel.add_child(v)
 	house_panel.hide()
 	add_child(house_panel)
 
-func house_menu() -> void:
+## Меню пошти (E біля червоної вивіски Нової Пошти)
+func post_menu() -> void:
 	var s := get_viewport().get_visible_rect().size
-	house_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 56)
+	house_panel.position = Vector2((s.x - 160) / 2.0, s.y / 2.0 - 46)
 	house_panel.show()
 	Game.in_dialogue = true
 	Game.sfx("click")
@@ -505,26 +380,6 @@ func _on_slot(s: int) -> void:
 		Game.sfx("click")
 	_fill_load()
 
-func _on_house_sleep() -> void:
-	house_panel.hide()
-	Game.in_dialogue = false
-	sleep()
-
-# ---------------------------------------------------------------- сон
-func sleep() -> void:
-	if Game.hour < 18.0 and Game.day > 0:
-		Game.show_toast("Ще рано спати (спати можна з 18:00). Зараз %s" % Game.clock_text().split("· ")[1])
-		return
-	Game.in_dialogue = true
-	var tw := create_tween()
-	tw.tween_property(fade, "color:a", 1.0, 0.7)
-	tw.tween_callback(func(): Game.new_day())
-	tw.tween_callback(func(): Game.sfx("sleep"))
-	tw.tween_interval(0.9)
-	tw.tween_property(fade, "color:a", 0.0, 0.7)
-	tw.tween_callback(func(): Game.show_toast("Ранок! День %d. Полите підросло" % Game.day))
-	tw.tween_callback(Game.end_dialogue)
-
 func _pause_button(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -566,7 +421,7 @@ func _style_label(l: Label, col: Color, size: int) -> void:
 	l.add_theme_constant_override("outline_size", 3)
 
 func _on_fish_changed(count: int, value: int) -> void:
-	fish_label.text = "Улов: %d (на %d золота)" % [count, value] if count > 0 else "Улов: 0"
+	fish_label.text = "Улов: %d (на %s)" % [count, Game.money(value)] if count > 0 else "Улов: 0"
 
 func _on_toast(text: String) -> void:
 	toast_label.text = text
@@ -595,15 +450,12 @@ func _toast_on_top() -> bool:
 
 ## Чи відкрите вікно, що перекриває гру (тоді сенсорні кнопки ховаються)
 func modal_open() -> bool:
-	return shop.visible or house_panel.visible or online_panel.visible or car_panel.visible \
+	return house_panel.visible or online_panel.visible or car_panel.visible \
 		or load_panel.visible or pause_panel.visible or Game.tutorial.is_open()
 
 func _on_dialogue_click(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		_advance_dialogue()
-
-func _on_gold_changed(v: int) -> void:
-	gold_label.text = "Золото: %d" % v
 
 func _on_hp_changed(hp: int, max_hp: int) -> void:
 	for c in hearts.get_children():
@@ -637,10 +489,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if house_panel.visible and event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close_house_menu()
-		return
-	if shop.visible and event.is_action_pressed("pause"):
-		get_viewport().set_input_as_handled()
-		close_shop()
 		return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()

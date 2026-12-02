@@ -7,41 +7,18 @@ signal closed(id: String)
 var T_PLAYER: Texture2D = load("res://assets/player.png")
 var T_BOBBER: Texture2D = load("res://assets/bobber.png")
 var T_FISH: Texture2D = load("res://assets/fish.png")
-var T_SOIL: Texture2D = load("res://assets/soil.png")
-var T_CROPS: Texture2D = load("res://assets/crops.png")
-var T_SEEDS: Texture2D = load("res://assets/seeds.png")
-var T_PRODUCE: Texture2D = load("res://assets/produce.png")
-var T_HOE: Texture2D = load("res://assets/hoe.png")
-var T_CAN: Texture2D = load("res://assets/can.png")
-var T_SPRAY: Texture2D = load("res://assets/spray.png")
-var T_WEEDS: Texture2D = load("res://assets/weeds.png")
-var T_PEST: Texture2D = load("res://assets/pest.png")
-var T_MOUSE: Texture2D = load("res://assets/mouse.png")
 var T_JAR: Texture2D = load("res://assets/jar.png")
-var T_COIN: Texture2D = load("res://assets/coin.png")
 const Menu := preload("res://scripts/menu.gd")
 
 ## Сторінки інструкцій: заголовок, текст, яку анімацію показати
 const PAGES := {
 	"fishing": [
 		{"title": "Риболовля · закид", "demo": "cast",
-			"text": "Підійди до води (ополонка посеред ставка) і натисни E. Герой закине вудку — поплавок полетить у воду."},
+			"text": "Підійди до ополонки на замерзлому ставку і натисни E. Герой закине вудку — поплавок полетить у воду."},
 		{"title": "Риболовля · підсічка", "demo": "bite",
 			"text": "Чекай. Коли поплавок смикнеться і над головою з'явиться «!» — швидко тисни E. Не встиг — риба зірвалась."},
 		{"title": "Риболовля · виважування", "demo": "reel",
 			"text": "ТРИМАЙ E — зелена зона йде вгору, відпусти — падає. Тримай рибу в зоні: шкала праворуч наповнюється. Повна — риба твоя! Щука й сом смикаються сильніше."},
-	],
-	"farm": [
-		{"title": "Город · догляд", "demo": "farm",
-			"text": "Стань перед лункою і тисни E — гра сама обере дію: скопати → посадити → полити → зібрати. Q — вибрати насіння. Воду набирай у бочці."},
-		{"title": "Город · ріст і шкідники", "demo": "pests",
-			"text": "Росте тільки полите — одна стадія за ніч (спати — біля дверей хати з 18:00). Вночі може вилізти бур'ян чи колорадський жук: E — прополоти / обприскати, інакше не росте."},
-		{"title": "Город · урожай", "demo": "sell",
-			"text": "Достигле збирай E. Урожай купує і насіння продає Баба Галя біля хвіртки."},
-	],
-	"mice": [
-		{"title": "Миші-злодюжки", "demo": "mice",
-			"text": "Миші вилазять з нір і крадуть урожай. Кидай банку: ПРОБІЛ (на телефоні — КИНУТИ). Влучив — вкрадене повертається і випадає монета. Від героя миші тікають — цілься здалеку."},
 	],
 	"drive": [
 		{"title": "В дорогу · довези вантаж", "demo": "drive",
@@ -198,10 +175,6 @@ func _draw_demo() -> void:
 	match which:
 		"cast", "bite": _demo_fishing(pages[page]["demo"] == "bite")
 		"reel": _demo_reel()
-		"farm": _demo_farm()
-		"pests": _demo_pests()
-		"sell": _demo_sell()
-		"mice": _demo_mice()
 		"drive": _demo_drive()
 	demo.draw_rect(Rect2(Vector2.ZERO, w), Color(1, 1, 1, 0.3), false, 1.0)
 
@@ -256,97 +229,6 @@ func _demo_reel() -> void:
 	_arrow(Vector2(120, 50), Vector2(144, 50 + (-10 if going_up else 10)))
 	demo.draw_string(font, Vector2(196, 50), "шкала улову", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("c8c0d0"))
 	_arrow(Vector2(232, 54), Vector2(188, 70), Color("7ee05a"))
-
-func _soil(at: Vector2, kind: int) -> void:
-	_region(T_SOIL, Rect2(kind * 32, 0, 32, 32), Rect2(at - Vector2(16, 16), Vector2(32, 32)))
-
-func _crop(at: Vector2, row: int, stage: int) -> void:
-	_region(T_CROPS, Rect2(stage * 32, row * 44, 32, 44), Rect2(at - Vector2(16, 34), Vector2(32, 44)))
-
-func _demo_farm() -> void:
-	var steps := ["скопати", "посадити", "полити", "росте", "зібрати"]
-	var cur := int(t / 1.1) % steps.size()
-	var font := demo.get_theme_default_font()
-	for i in steps.size():
-		var c := Vector2(36 + i * 62, 50)
-		_soil(c, 0 if i == 0 else (2 if i in [2, 3] else 1))
-		match i:
-			0: _region(T_HOE, Rect2(0, 0, 10, 32), Rect2(c + Vector2(6, -30), Vector2(10, 32)))
-			1:
-				_region(T_SEEDS, Rect2(16, 0, 16, 16), Rect2(c + Vector2(4, -26), Vector2(16, 16)))
-				_crop(c + Vector2(0, 10), 1, 0)
-			2:
-				_crop(c + Vector2(0, 10), 1, 0)
-				_region(T_CAN, Rect2(0, 0, 22, 18), Rect2(c + Vector2(-2, -34), Vector2(22, 18)))
-			3: _crop(c + Vector2(0, 10), 1, 2)
-			4:
-				_crop(c + Vector2(0, 10), 1, 3)
-				_region(T_PRODUCE, Rect2(16, 0, 16, 16), Rect2(c + Vector2(6, -34), Vector2(16, 16)))
-		if i < steps.size() - 1:
-			_arrow(c + Vector2(20, 0), c + Vector2(40, 0), Color(1, 1, 1, 0.5))
-		var lit := i == cur
-		if lit:
-			demo.draw_rect(Rect2(c - Vector2(19, 19), Vector2(38, 38)), Color("fbe14a"), false, 2.0)
-		demo.draw_string(font, c + Vector2(-24, 34), steps[i], HORIZONTAL_ALIGNMENT_LEFT, 52, 9, Color("fbe14a") if lit else Color("c8c0d0"))
-	_key(Vector2(300, 12), "E", int(t / 1.1) != int((t - 0.15) / 1.1))
-
-func _demo_pests() -> void:
-	var font := demo.get_theme_default_font()
-	var cyc := fmod(t, 3.0)
-	var a := Vector2(80, 54)
-	_soil(a, 1)
-	_crop(a + Vector2(0, 10), 4, 2)
-	if cyc < 1.5:
-		_region(T_WEEDS, Rect2(0, 0, 32, 44), Rect2(a - Vector2(16, 24), Vector2(32, 44)))
-	else:
-		demo.draw_string(font, a + Vector2(-14, -30), "чисто!", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("7ee05a"))
-	demo.draw_string(font, a + Vector2(-26, 38), "бур'ян: E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-	var b := Vector2(230, 54)
-	_soil(b, 1)
-	_crop(b + Vector2(0, 10), 3, 2)
-	if cyc < 1.5:
-		_region(T_PEST, Rect2(0, 0, 32, 44), Rect2(b - Vector2(16, 24), Vector2(32, 44)))
-	else:
-		for k in 6:
-			demo.draw_circle(b + Vector2(18 + k * 3, -10 + sin(t * 9 + k) * 4), 1.5, Color(1, 1, 1, 0.8))
-	_region(T_SPRAY, Rect2(0, 0, 12, 20), Rect2(b + Vector2(20, -12), Vector2(12, 20)))
-	demo.draw_string(font, b + Vector2(-34, 38), "колорад: E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-	demo.draw_string(font, Vector2(118, 14), "не росте, поки є!", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("ff8080"))
-
-func _demo_sell() -> void:
-	var font := demo.get_theme_default_font()
-	var c := Vector2(60, 56)
-	_soil(c, 1)
-	_crop(c + Vector2(0, 10), 3, 3)
-	_arrow(Vector2(90, 50), Vector2(140, 50))
-	for k in 3:
-		_region(T_PRODUCE, Rect2(48, 0, 16, 16), Rect2(Vector2(150 + k * 18, 42), Vector2(16, 16)))
-	_arrow(Vector2(210, 50), Vector2(250, 50))
-	_region(T_COIN, Rect2(0, 0, 14, 14), Rect2(Vector2(262, 30 - absf(sin(t * 3.0)) * 6), Vector2(20, 20)))
-	demo.draw_string(font, Vector2(244, 80), "Баба Галя", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("fbe14a"))
-
-func _demo_mice() -> void:
-	demo.draw_rect(Rect2(0, 0, 320, 96), Color("dfe8f4"))
-	var plot := Vector2(250, 60)
-	_soil(plot, 1)
-	_crop(plot + Vector2(0, 10), 1, 3)
-	var cyc := fmod(t, 3.2)
-	var hero := Vector2(60, 90)
-	_hero(hero, 18 if cyc > 1.2 and cyc < 1.5 else 10)
-	var mouse_x := lerpf(320.0, 230.0, clampf(cyc / 1.4, 0.0, 1.0))
-	var hit := cyc > 1.9
-	if not hit:
-		_region(T_MOUSE, Rect2((int(t * 12.0) % 2) * 24, 0, 24, 16), Rect2(Vector2(mouse_x + 12, 64), Vector2(-24, 16)))
-		if cyc > 1.2:
-			var p := clampf((cyc - 1.2) / 0.7, 0.0, 1.0)
-			var jar := Vector2(80, 66).lerp(Vector2(232, 72), p) - Vector2(0, sin(p * PI) * 24)
-			_region(T_JAR, Rect2(0, 0, 10, 13), Rect2(jar - Vector2(5, 6), Vector2(10, 13)))
-	else:
-		for k in 8:
-			var a := k * TAU / 8.0
-			demo.draw_circle(Vector2(232, 72) + Vector2(cos(a), sin(a)) * (cyc - 1.9) * 40.0, 1.5, Color(0.8, 0.95, 1.0))
-		_region(T_COIN, Rect2(0, 0, 14, 14), Rect2(Vector2(226, 40 - (cyc - 1.9) * 10), Vector2(14, 14)))
-	_key(hero + Vector2(-34, -40), "_", cyc > 1.0 and cyc < 1.3)
 
 func _demo_drive() -> void:
 	var font := demo.get_theme_default_font()

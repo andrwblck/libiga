@@ -1,139 +1,243 @@
 extends Node2D
-## Будує світ: землю з тайлів, будинок з терасою, машину, ставок, дерева, стежки, NPC і ворогів.
-## Координати — у пікселях. Тайл = 32 px. Карта 80 x 50 тайлів.
+## Світ — місто Заставна з даних OpenStreetMap (tools/gen_city.py → assets/city/).
+## Земля — одна картинка-карта (1 піксель = 1 м), її малює шейдер city_ground.gdshader.
+## Будівлі й дерева підвантажуються шматками (CHUNK) лише навколо героя — карта величезна.
+## Масштаб: 1 тайл = 32 px = 3 м.
 
 const TILE := 32
-const MAP_W := 80
-const MAP_H := 50
-
-# номери тайлів в assets/ground.png
-const T_GRASS := [0, 1, 2, 3]
-const T_FLOWERS := [4, 5]
-const T_COBBLE := [6, 7]
-const T_PAVER := 8
-const T_DIRT := 9
-
-const HOUSE_BASE := Vector2(1280, 520)    # низ стіни будинку, середина
-const POND_CENTER := Vector2(640, 1200)
-const CAR_POS := Vector2(1540, 610)
-const PLAYER_START := Vector2(1280, 660)
-const NPC_POS := Vector2(1176, 690)
-const OPEN_SPOT := Vector2(1380, 700)  # вільна галявина біля хати (без декорацій)
-const BABA_POS := Vector2(992, 690)  # Баба Галя біля хвіртки городу
-# нори мишей біля городу
-const MOUSE_HOLES := [Vector2(700, 430), Vector2(1094, 520), Vector2(780, 724)]
-const MAX_MICE := 3
-const SNOWMEN := [Vector2(1100, 760), Vector2(860, 1060), Vector2(1700, 820)]
-const XMAS_TREE := Vector2(1450, 470)
+const CHUNK := 1024.0
+const LOAD_R := 2                    # скільки шматків довкола героя тримати
+const BUILDING := preload("res://scripts/city_building.gd")
+const HOLE := preload("res://scripts/ice_hole.gd")
+const GROUND_SHADER := preload("res://scripts/city_ground.gdshader")
+const TREES := [["res://assets/tree_pine.png", 105, Vector2(14, 10)], ["res://assets/tree_oak.png", 97, Vector2(18, 10)],
+	["res://assets/tree_oak2.png", 97, Vector2(18, 10)]]
+# типи землі в map.png (див. tools/gen_city.py)
+enum Ground { SNOW, ROAD, STREET, PAVER, TRACK, ICE, FIELD, GRASS, FOREST, YARD, CEMETERY }
 
 var player_scene: PackedScene = load("res://scenes/player.tscn")
-const MOUSE := preload("res://scripts/mouse.gd")
-var mouse_timer := 20.0
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
-var baba_scene: PackedScene = load("res://scenes/baba.tscn")
 var daylight := CanvasModulate.new()
 var flakes: CPUParticles2D
 
-var rng := RandomNumberGenerator.new()
-var tiles: TileMapLayer
-var ground: Node2D     # плоскі речі на землі (тераса, ставок, квіти)
-var entities: Node2D   # усе, що сортується по висоті (Y-sort)
-var blocked: Array[Rect2] = []  # де не садити дерева
+var city: Dictionary
+var world_size := Vector2.ZERO
+var map_img: Image
+var map_scale := 3.0                 # пікселів карти на тайл
+var entities: Node2D                 # усе, що сортується по висоті (Y-sort)
+var chunks := {}                     # Vector2i -> {"b": [...], "t": [...]}
+var loaded := {}                     # Vector2i -> [вузли]
+var stream_timer := 0.0
+var tree_tex: Array = []
+
+var PLAYER_START := Vector2.ZERO
+var POST := Vector2.ZERO             # стійка Нової Пошти: онлайн-магазин і видача посилок
+var PARCEL_SPOT := Vector2.ZERO
+var CAR_POS := Vector2.ZERO
+var NPC_POS := Vector2.ZERO
+var SQUARE := Vector2.ZERO           # площа біля ратуші: ялинка, сніговики
 
 func _ready() -> void:
-	rng.seed = 2026  # світ однаковий при кожному запуску
-	tiles = TileMapLayer.new()
-	tiles.tile_set = _make_tileset()
-	tiles.z_index = -2
-	add_child(tiles)
-	ground = Node2D.new()
-	ground.z_index = -1
-	add_child(ground)
+	_load_city()
+	_build_ground()
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
-
-	_paint_ground()
-	_build_house()
-	_build_pond()
-	_build_farm()
-	_add_prop("res://assets/car.png", CAR_POS, 78, Vector2(150, 22))
-	_build_nature()
+	_index_chunks()
+	_build_holes()
+	_build_post()
 	_build_borders()
 	_spawn_characters()
 	add_child(daylight)
 	_build_winter()
 	add_to_group("world")
+	_stream(true)
 	Game.playing = true
 	Game.play_music()  # після поїздки музика знову грає
 	if not Game.pending_world.is_empty():
 		load_state(Game.pending_world)
 		Game.pending_world = {}
+		_stream(true)
 		Game.show_toast(Game.return_note if Game.return_note != "" else "Прогрес завантажено. День %d" % Game.day)
 		Game.return_note = ""
+	else:
+		Game.show_toast("Заставна. Біжи — Shift (або джойстик до упору)")
+
+# ---------------------------------------------------------------- дані міста
+func _load_city() -> void:
+	var f := FileAccess.open("res://assets/city/city.json", FileAccess.READ)
+	city = JSON.parse_string(f.get_as_text())
+	world_size = Vector2(city["w"], city["h"]) * TILE
+	map_scale = float(city.get("map_scale", 3))
+	var tex: Texture2D = load("res://assets/city/map.png")
+	map_img = tex.get_image()
+	if map_img.is_compressed():
+		map_img.decompress()
+	PLAYER_START = _v(city["start"])
+	POST = _v(city["post"])
+	NPC_POS = _v(city["npc"])
+	SQUARE = _v(city["townhall"])
+	CAR_POS = _v(city["car"])
+	for i in TREES.size():
+		tree_tex.append(load(TREES[i][0]))
+
+static func _v(a: Array) -> Vector2:
+	return Vector2(a[0], a[1])
+
+func _build_ground() -> void:
+	var g := Sprite2D.new()
+	g.texture = load("res://assets/city/map.png")
+	g.centered = false
+	g.scale = Vector2.ONE * (TILE / map_scale)
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter("atlas", load("res://assets/city/tiles.png"))
+	mat.set_shader_parameter("texel_px", TILE / map_scale)
+	g.material = mat
+	g.z_index = -2
+	add_child(g)
+
+## Тип землі під точкою світу
+func ground_at(pos: Vector2) -> int:
+	var k := map_scale / TILE
+	var x := clampi(int(pos.x * k), 0, map_img.get_width() - 1)
+	var y := clampi(int(pos.y * k), 0, map_img.get_height() - 1)
+	return int(round(map_img.get_pixel(x, y).r * 255.0))
+
+# ---------------------------------------------------------------- підвантаження шматками
+func _chunk_of(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
+
+func _index_chunks() -> void:
+	for b in city["buildings"]:
+		var p: Array = b["p"]
+		var maxy := -INF
+		var sx := 0.0
+		for i in range(0, p.size(), 2):
+			maxy = maxf(maxy, p[i + 1])
+			sx += p[i]
+		var c := _chunk_of(Vector2(sx / (p.size() / 2), maxy))
+		if not chunks.has(c):
+			chunks[c] = {"b": [], "t": []}
+		chunks[c]["b"].append(b)
+	for t in city["trees"]:
+		var c := _chunk_of(Vector2(t[0], t[1]))
+		if not chunks.has(c):
+			chunks[c] = {"b": [], "t": []}
+		chunks[c]["t"].append(t)
+
+## Тримаємо в сцені тільки шматки довкола героя
+func _stream(force := false) -> void:
+	var hero = get_tree().get_first_node_in_group("player")
+	if hero == null:
+		return
+	var hc := _chunk_of(hero.global_position)
+	var want := {}
+	for dy in range(-LOAD_R, LOAD_R + 1):
+		for dx in range(-LOAD_R, LOAD_R + 1):
+			want[hc + Vector2i(dx, dy)] = true
+	for c in loaded.keys():
+		if not want.has(c):
+			for n in loaded[c]:
+				if is_instance_valid(n):
+					n.queue_free()
+			loaded.erase(c)
+	var budget := 99999 if force else 2      # без ривків: по два шматки за раз
+	for c in want:
+		if loaded.has(c) or budget <= 0:
+			continue
+		budget -= 1
+		var nodes: Array = []
+		if chunks.has(c):
+			for b in chunks[c]["b"]:
+				var node := BUILDING.new()
+				node.setup(b)
+				entities.add_child(node)
+				nodes.append(node)
+			for t in chunks[c]["t"]:
+				nodes.append(_tree(Vector2(t[0], t[1]), int(t[2])))
+		loaded[c] = nodes
+
+func loaded_buildings() -> int:
+	var n := 0
+	for c in loaded:
+		for node in loaded[c]:
+			if node is BUILDING:
+				n += 1
+	return n
+
+func _tree(p: Vector2, kind: int) -> Node2D:
+	return _add_prop(tree_tex[kind], p, TREES[kind][1], TREES[kind][2])
 
 # ---------------------------------------------------------------- збереження світу
 var autosave_timer := 10.0
 
 func save_state() -> Dictionary:
 	var hero = get_tree().get_first_node_in_group("player")
-	var farm = get_tree().get_first_node_in_group("farm")
 	var npcs := {}
 	for n in get_tree().get_nodes_in_group("npcs"):
 		if n.get("npc_name") == "Бурчун":
-			npcs["grouch_done"] = n.quest_done
-		elif n.get("npc_name") == "Баба Галя":
-			npcs["baba_met"] = n.met
-	return {
-		"player": [hero.global_position.x, hero.global_position.y], "hp": hero.hp,
-		"farm": farm.save_state(), "npcs": npcs,
-	}
+			npcs["grouch_met"] = n.met
+	return {"player": [hero.global_position.x, hero.global_position.y], "hp": hero.hp, "npcs": npcs}
 
 func load_state(w: Dictionary) -> void:
 	var hero = get_tree().get_first_node_in_group("player")
-	var farm = get_tree().get_first_node_in_group("farm")
 	if w.has("player"):
-		hero.global_position = Vector2(w["player"][0], w["player"][1])
+		var p := Vector2(w["player"][0], w["player"][1])
+		if Rect2(Vector2.ZERO, world_size).has_point(p):   # старі збереження (з хутора) — на старт
+			hero.global_position = p
 		hero.get_node("Camera2D").reset_smoothing()
 	if w.has("hp"):
 		hero.hp = int(w["hp"])
 		Game.hp_changed.emit(hero.hp, hero.max_hp)
-	if w.has("farm"):
-		farm.load_state(w["farm"])
 	var npcs: Dictionary = w.get("npcs", {})
 	for n in get_tree().get_nodes_in_group("npcs"):
 		if n.get("npc_name") == "Бурчун":
-			n.quest_done = npcs.get("grouch_done", false)
-		elif n.get("npc_name") == "Баба Галя":
-			n.met = npcs.get("baba_met", false)
+			n.met = npcs.get("grouch_met", false)
 	Game.inventory_changed.emit()
-	Game.gold_changed.emit(Game.gold)
 	Game.fish_changed.emit(Game.fish_count, Game.fish_value)
 
 # ---------------------------------------------------------------- поверхня під ногами (для звуку кроків)
 func surface_at(pos: Vector2) -> String:
-	var terrace := Rect2(HOUSE_BASE.x - 144, HOUSE_BASE.y, 288, 80)
-	if terrace.has_point(pos):
-		return "wood"
-	var cell := Vector2i(floori(pos.x / TILE), floori(pos.y / TILE))
-	var t := tiles.get_cell_atlas_coords(cell).x
-	if t in T_COBBLE or t == T_PAVER:
+	var g := ground_at(pos)
+	if g in [Ground.ROAD, Ground.STREET, Ground.PAVER, Ground.YARD, Ground.ICE]:
 		return "stone"
 	return "snow"
 
-# ---------------------------------------------------------------- день і ніч
-# ---------------------------------------------------------------- доставка посилок
-const PARCEL_SPOT := Vector2(1280, 628)   # перед сходами тераси
-const PARCEL_COLS := [0, -20, 20, -40, 40]  # перша посилка — просто перед сходами, далі обабіч
+# ---------------------------------------------------------------- пошта і посилки
+const PARCEL_COLS := [0, -20, 20, -40, 40]  # перша посилка — просто біля стійки, далі обабіч
 var parcels: Array = []
 var parcel_tex: Texture2D = load("res://assets/parcel.png")
-
 var parcels_synced := false
+
+func _build_post() -> void:
+	PARCEL_SPOT = POST + Vector2(0, 26)
+	# стійка-вивіска Нової Пошти: червона, щоб було видно здалеку
+	var stand := _add_prop(_post_sign(), POST, 44, Vector2(26, 8))
+	stand.add_to_group("door")       # E біля стійки — онлайн-магазин
+	_add_prop(load("res://assets/car.png"), CAR_POS, 78, Vector2(150, 22))
+	var car_mark := Marker2D.new()   # E біля пікапа — меню машини
+	car_mark.position = CAR_POS + Vector2(0, -20)
+	car_mark.add_to_group("car")
+	add_child(car_mark)
+
+func _post_sign() -> Texture2D:
+	var img := Image.create(30, 46, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(13, 20, 4, 24), Color8(60, 60, 70))
+	img.fill_rect(Rect2i(1, 1, 28, 21), Color8(34, 30, 40))
+	img.fill_rect(Rect2i(2, 2, 26, 19), Color8(218, 38, 46))
+	img.fill_rect(Rect2i(8, 7, 3, 9), Color.WHITE)            # «N»-подібний знак
+	img.fill_rect(Rect2i(19, 7, 3, 9), Color.WHITE)
+	img.fill_rect(Rect2i(11, 9, 8, 3), Color.WHITE)
+	img.fill_rect(Rect2i(10, 44, 10, 2), Color8(34, 30, 40))
+	return ImageTexture.create_from_image(img)
 
 func _sync_parcels() -> void:
 	var need := Game.arrived_count()
 	if need > parcels.size() and parcels_synced:
-		Game.show_toast("Доставка прибула! Посилка біля сходів хати (E — забрати)")
+		Game.show_toast("Посилка прибула на Нову Пошту (червона вивіска в центрі) — E, щоб забрати")
 		Game.sfx("pickup")
 	parcels_synced = true
 	while parcels.size() < need:
@@ -151,11 +255,14 @@ func _sync_parcels() -> void:
 func _process(delta: float) -> void:
 	daylight.color = sky_color(Game.hour)
 	_sync_parcels()
+	stream_timer -= delta
+	if stream_timer <= 0.0:
+		stream_timer = 0.2
+		_stream()
 	autosave_timer -= delta
 	if autosave_timer <= 0.0:
 		autosave_timer = 10.0
 		Game.save_game()
-	_spawn_mice(delta)
 
 static func sky_color(h: float) -> Color:
 	var night := Color(0.42, 0.48, 0.78)
@@ -169,18 +276,18 @@ static func sky_color(h: float) -> Color:
 		return Color.WHITE.lerp(evening, (h - 17.0) / 3.0)
 	return evening.lerp(night, clampf((h - 20.0) / 2.0, 0.0, 1.0))
 
-# ---------------------------------------------------------------- зима
+# ---------------------------------------------------------------- водойми: ополонки
+func _build_holes() -> void:
+	for h in city["holes"]:
+		var node := HOLE.new()
+		node.position = _v(h)
+		add_child(node)
+
+# ---------------------------------------------------------------- зима: ялинка, сніговики, снігопад
 func _build_winter() -> void:
-	for p in SNOWMEN:
-		_add_prop("res://assets/snowman.png", p, 48, Vector2(18, 8))
-	_add_prop("res://assets/xmas_tree.png", XMAS_TREE, 105, Vector2(14, 10))
-	var hole_tex: Texture2D = load("res://assets/mouse_hole.png")
-	for h in MOUSE_HOLES:
-		var s := Sprite2D.new()
-		s.texture = hole_tex
-		s.position = h
-		ground.add_child(s)
-	# снігопад: шар над світом, під інтерфейсом
+	_add_prop(load("res://assets/xmas_tree.png"), _v(city["xmas"]), 105, Vector2(14, 10))
+	for p in city["snowmen"]:
+		_add_prop(load("res://assets/snowman.png"), _v(p), 48, Vector2(18, 8))
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	flakes = CPUParticles2D.new()
@@ -208,192 +315,9 @@ func _fit_snow() -> void:
 	flakes.position = Vector2(s.x / 2.0, -12)
 	flakes.emission_rect_extents = Vector2(s.x / 2.0 + 60.0, 6)
 
-## Миші вилазять з нір, коли на городі щось росте
-func _spawn_mice(delta: float) -> void:
-	mouse_timer -= delta
-	if mouse_timer > 0.0:
-		return
-	mouse_timer = randf_range(9.0, 16.0)
-	var farm = get_tree().get_first_node_in_group("farm")
-	if get_tree().get_nodes_in_group("mice").size() >= MAX_MICE or farm == null or farm.pick_for_mouse() < 0:
-		return
-	spawn_mouse(MOUSE_HOLES.pick_random())
-	Game.tutorial_once("mice")  # перша миша — пояснюємо, що робити
-
-func spawn_mouse(hole: Vector2) -> Node2D:
-	var m = MOUSE.new()
-	m.hole = hole
-	m.position = hole
-	entities.add_child(m)
-	return m
-
-# ---------------------------------------------------------------- город
-func _build_farm() -> void:
-	_fill(Rect2i(23, 11, 10, 9), T_DIRT)        # земля всередині паркану
-	_fill_path(Rect2i(28, 20, 2, 8))            # стежка від хвіртки до дороги
-	blocked.append(Rect2(690, 300, 420, 430))
-	var farm: Node2D = load("res://scripts/farm.gd").new()
-	add_child(farm)
-	farm.setup(self)
-
-# ---------------------------------------------------------------- земля і стежки
-func _paint_ground() -> void:
-	for y in MAP_H:
-		for x in MAP_W:
-			var t: int = T_GRASS[rng.randi() % T_GRASS.size()]
-			if rng.randf() < 0.07:
-				t = T_FLOWERS[rng.randi() % 2]
-			_set_tile(x, y, t)
-	# під'їзд з плитки
-	_fill(Rect2i(45, 12, 7, 9), T_PAVER)
-	# бруківка: від сходів тераси вниз, головна дорога, до ставка, до під'їзду
-	_fill_path(Rect2i(39, 19, 2, 11))
-	_fill_path(Rect2i(6, 28, 70, 2))
-	_fill_path(Rect2i(27, 30, 2, 9))
-	_fill_path(Rect2i(47, 21, 2, 7))
-	# ґрунтова стежка на південь
-	_fill(Rect2i(39, 30, 2, 17), T_DIRT)
-	for r in [Rect2i(39, 19, 2, 11), Rect2i(6, 28, 70, 2), Rect2i(27, 30, 2, 9), Rect2i(47, 21, 2, 7), Rect2i(39, 30, 2, 17)]:
-		blocked.append(Rect2(Vector2(r.position) * TILE - Vector2(24, 24), Vector2(r.size) * TILE + Vector2(48, 48)))
-
-func _fill(r: Rect2i, t: int) -> void:
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
-			_set_tile(x, y, t)
-
-func _fill_path(r: Rect2i) -> void:
-	for y in range(r.position.y, r.end.y):
-		for x in range(r.position.x, r.end.x):
-			_set_tile(x, y, T_COBBLE[rng.randi() % 2])
-
-func _set_tile(x: int, y: int, t: int) -> void:
-	tiles.set_cell(Vector2i(x, y), 0, Vector2i(t, 0))
-
-func _make_tileset() -> TileSet:
-	var ts := TileSet.new()
-	ts.tile_size = Vector2i(TILE, TILE)
-	var src := TileSetAtlasSource.new()
-	src.texture = load("res://assets/ground.png")
-	src.texture_region_size = Vector2i(TILE, TILE)
-	ts.add_source(src, 0)
-	for i in src.texture.get_width() / TILE:
-		src.create_tile(Vector2i(i, 0))
-	return ts
-
-# ---------------------------------------------------------------- будинок з терасою
-func _build_house() -> void:
-	# будинок: колізія — «відбиток» стін на землі
-	_add_prop("res://assets/house.png", HOUSE_BASE, 212, Vector2(206, 110))
-	# підлога тераси (плоска, по ній можна ходити)
-	var floor_tex: Texture2D = load("res://assets/terrace_floor.png")
-	var fl := Sprite2D.new()
-	fl.texture = floor_tex
-	fl.centered = false
-	fl.position = HOUSE_BASE + Vector2(-floor_tex.get_width() / 2.0, 0)
-	ground.add_child(fl)
-	var half_w := floor_tex.get_width() / 2.0
-	# перила: спереду з проходом до сходів, і по боках
-	var rail_y := HOUSE_BASE.y + 80
-	_add_prop("res://assets/terrace_rail.png", Vector2(HOUSE_BASE.x, rail_y), 28, Vector2.ZERO)
-	_add_wall(Rect2(HOUSE_BASE.x - half_w, rail_y - 8, 118, 10))
-	_add_wall(Rect2(HOUSE_BASE.x - half_w + 170, rail_y - 8, 118, 10))
-	_add_wall(Rect2(HOUSE_BASE.x - half_w, HOUSE_BASE.y, 6, 80))
-	_add_wall(Rect2(HOUSE_BASE.x + half_w - 6, HOUSE_BASE.y, 6, 80))
-	# меблі
-	_add_prop("res://assets/terrace_furniture.png", HOUSE_BASE + Vector2(-90, 66), 72, Vector2(46, 10))
-	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(-36, 20), 30, Vector2(14, 6))
-	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(36, 20), 30, Vector2(14, 6))
-	_add_prop("res://assets/plant_pot.png", HOUSE_BASE + Vector2(118, 20), 30, Vector2(14, 6))
-	var car_mark := Marker2D.new()  # E біля пікапа — меню машини
-	car_mark.position = CAR_POS + Vector2(0, -20)
-	car_mark.add_to_group("car")
-	add_child(car_mark)
-	var door := Marker2D.new()  # тут можна поспати (E біля дверей)
-	door.position = HOUSE_BASE + Vector2(0, 12)
-	door.add_to_group("door")
-	add_child(door)
-	blocked.append(Rect2(HOUSE_BASE.x - 200, HOUSE_BASE.y - 260, 560, 400))
-
-# ---------------------------------------------------------------- ставок
-func _build_pond() -> void:
-	var pond: Node2D = load("res://scripts/pond.gd").new()
-	pond.position = POND_CENTER
-	ground.add_child(pond)
-	blocked.append(Rect2(POND_CENTER - Vector2(250, 170), Vector2(500, 340)))
-
-# ---------------------------------------------------------------- дерева, кущі, камені, квіти
-func _build_nature() -> void:
-	var world := Vector2(MAP_W * TILE, MAP_H * TILE)
-	# густий ліс по краях карти
-	for ring in 2:
-		var step := 52.0
-		var inset := 20.0 + ring * 46.0
-		var x := inset
-		while x < world.x - inset:
-			_tree(Vector2(x + rng.randf_range(-10, 10), inset + 30 + rng.randf_range(-8, 8)))
-			_tree(Vector2(x + rng.randf_range(-10, 10), world.y - inset + 10 + rng.randf_range(-8, 8)))
-			x += step
-		var y := inset + 60
-		while y < world.y - inset:
-			_tree(Vector2(inset + rng.randf_range(-8, 8), y + rng.randf_range(-10, 10)))
-			_tree(Vector2(world.x - inset + rng.randf_range(-8, 8), y + rng.randf_range(-10, 10)))
-			y += step
-	blocked.append(Rect2(PLAYER_START - Vector2(80, 60), Vector2(160, 120)))
-	blocked.append(Rect2(CAR_POS - Vector2(110, 90), Vector2(220, 130)))
-	for spot in [NPC_POS, OPEN_SPOT, PARCEL_SPOT] + SNOWMEN + MOUSE_HOLES:
-		blocked.append(Rect2(spot - Vector2(50, 50), Vector2(100, 90)))
-	blocked.append(Rect2(880, 620, 96, 300))  # стежка від хвіртки городу до дороги
-	# дерева і кущі всередині
-	_scatter(70, func(p): _tree(p), 40.0)
-	_scatter(45, func(p): _add_prop("res://assets/bush.png", p, 27, Vector2(30, 8)), 24.0)
-	_scatter(30, func(p): _add_prop("res://assets/rock.png", p, 19, Vector2(24, 8)), 20.0)
-	# квіти — без колізії, просто прикраса на землі
-	var fl_tex: Texture2D = load("res://assets/flowers.png")
-	for i in 160:
-		var p := Vector2(rng.randf_range(150, world.x - 150), rng.randf_range(150, world.y - 150))
-		if _is_blocked(p, 0):
-			continue
-		var s := Sprite2D.new()
-		var at := AtlasTexture.new()
-		at.atlas = fl_tex
-		at.region = Rect2(24 * (rng.randi() % 3), 0, 24, 18)
-		s.texture = at
-		s.position = p
-		ground.add_child(s)
-
-func _tree(p: Vector2) -> void:
-	var kind := rng.randi() % 3
-	if kind == 0:
-		_add_prop("res://assets/tree_pine.png", p, 105, Vector2(14, 10))
-	elif kind == 1:
-		_add_prop("res://assets/tree_oak.png", p, 97, Vector2(18, 10))
-	else:
-		_add_prop("res://assets/tree_oak2.png", p, 97, Vector2(18, 10))
-
-func _scatter(count: int, make: Callable, margin: float) -> void:
-	var world := Vector2(MAP_W * TILE, MAP_H * TILE)
-	var placed := 0
-	var tries := 0
-	while placed < count and tries < count * 30:
-		tries += 1
-		var p := Vector2(rng.randf_range(170, world.x - 170), rng.randf_range(200, world.y - 150))
-		if _is_blocked(p, margin):
-			continue
-		make.call(p)
-		blocked.append(Rect2(p - Vector2(margin, margin * 0.6), Vector2(margin * 2, margin * 1.2)))
-		placed += 1
-
-func _is_blocked(p: Vector2, margin: float) -> bool:
-	for r in blocked:
-		if r.grow(margin * 0.5).has_point(p):
-			return true
-	return false
-
 # ---------------------------------------------------------------- допоміжне
 ## Об'єкт зі спрайтом, «ноги» якого (foot_y — рядок пікселів у картинці) стоять у точці pos.
-## collider — розмір прямокутника колізії біля землі (Vector2.ZERO — без колізії).
-func _add_prop(tex_path: String, pos: Vector2, foot_y: int, collider: Vector2) -> StaticBody2D:
-	var tex: Texture2D = load(tex_path)
+func _add_prop(tex: Texture2D, pos: Vector2, foot_y: int, collider: Vector2) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.position = pos
 	var s := Sprite2D.new()
@@ -411,9 +335,8 @@ func _add_prop(tex_path: String, pos: Vector2, foot_y: int, collider: Vector2) -
 	entities.add_child(body)
 	return body
 
-func _add_wall(r: Rect2, layer := 1) -> void:
+func _add_wall(r: Rect2) -> void:
 	var body := StaticBody2D.new()
-	body.collision_layer = layer
 	var cs := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = r.size
@@ -423,12 +346,12 @@ func _add_wall(r: Rect2, layer := 1) -> void:
 	add_child(body)
 
 func _build_borders() -> void:
-	var w := MAP_W * TILE
-	var h := MAP_H * TILE
-	_add_wall(Rect2(-100, -100, w + 200, 140))
-	_add_wall(Rect2(-100, h - 40, w + 200, 140))
-	_add_wall(Rect2(-100, -100, 140, h + 200))
-	_add_wall(Rect2(w - 40, -100, 140, h + 200))
+	var w := world_size.x
+	var h := world_size.y
+	_add_wall(Rect2(-100, -100, w + 200, 120))
+	_add_wall(Rect2(-100, h - 20, w + 200, 120))
+	_add_wall(Rect2(-100, -100, 120, h + 200))
+	_add_wall(Rect2(w - 20, -100, 120, h + 200))
 
 func _spawn_characters() -> void:
 	var player := player_scene.instantiate()
@@ -437,11 +360,8 @@ func _spawn_characters() -> void:
 	var npc := npc_scene.instantiate()
 	npc.position = NPC_POS
 	entities.add_child(npc)
-	var baba := baba_scene.instantiate()
-	baba.position = BABA_POS
-	entities.add_child(baba)
 	var cam: Camera2D = player.get_node("Camera2D")
 	cam.limit_left = 0
 	cam.limit_top = 0
-	cam.limit_right = MAP_W * TILE
-	cam.limit_bottom = MAP_H * TILE
+	cam.limit_right = int(world_size.x)
+	cam.limit_bottom = int(world_size.y)
