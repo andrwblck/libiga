@@ -184,6 +184,8 @@ func _ready() -> void:
 	await frames(3)
 	assert(p.vis.is_inside_tree() and p.sprite.get_parent() == p.vis_inner, "видимий герой не окремим вузлом")
 	print("сортування героя: перевірено будівель ", checked, ", перед ", ok_front, ", за ", ok_back)
+	main.hero_sort_key(main.PLAYER_START)
+	assert(main.faded.is_empty() or main.faded.keys().all(func(x): return x.modulate.a < 1.0), "будівля, що затуляє героя, не прозора")
 	# назви вулиць і мінімапа
 	var named := 0
 	for l in main.city["labels"]:

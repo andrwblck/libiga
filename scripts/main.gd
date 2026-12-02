@@ -201,10 +201,13 @@ func loaded_buildings() -> int:
 
 ## Ключ Y-сортування для героя: перед стіною будівлі — малюємо після неї, за стіною — до неї
 ## (будівлі сортуються за своїм ключем sk, а «передня лінія» в повернутих/Г-подібних будинків не горизонтальна)
+var faded := {}                      # будівлі, що зараз напівпрозорі (герой за ними)
+
 func hero_sort_key(pos: Vector2) -> float:
 	var key := pos.y
 	var lo := -INF
 	var hi := INF
+	var now_faded := {}
 	var hc := _chunk_of(pos)
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
@@ -220,10 +223,18 @@ func hero_sort_key(pos: Vector2) -> float:
 					lo = maxf(lo, b.sk + 0.5)       # перед стіною
 				else:
 					hi = minf(hi, b.sk - 0.5)       # за будівлею
+					if pos.y > b.top_abs + 6.0:   # дах/стіна затуляє героя — будівля напівпрозора
+						now_faded[b] = true
 	if key < lo:
 		key = lo
 	if key > hi:
 		key = hi
+	for b in faded:
+		if is_instance_valid(b) and not now_faded.has(b):
+			b.modulate.a = 1.0
+	for b in now_faded:
+		b.modulate.a = 0.55
+	faded = now_faded
 	return key
 
 func _tree(p: Vector2, kind: int) -> Node2D:

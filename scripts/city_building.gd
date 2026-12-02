@@ -24,6 +24,7 @@ var base := Vector2.ZERO           # точка, відносно якої за�
 var minx := 0.0
 var maxx := 0.0
 var sk := 0.0                      # ключ сортування (абсолютний Y)
+var top_abs := 0.0                 # верх малюнка будівлі (абсолютний Y)
 var body: StaticBody2D
 
 ## b — запис з city.json; solids — куди класти колізію (не Y-сортований вузол)
@@ -40,9 +41,12 @@ func setup(b: Dictionary, solids: Node = null) -> void:
 		pts.append(Vector2(p[i], p[i + 1]) - position)
 	minx = INF
 	maxx = -INF
+	var miny := INF
 	for q in pts:
 		minx = minf(minx, q.x)
 		maxx = maxf(maxx, q.x)
+		miny = minf(miny, q.y)
+	top_abs = base.y + miny - float(b["h"]) - 12.0
 	h = float(b["h"])
 	kind = b["k"]
 	wall = Color8(int(b["w"][0]), int(b["w"][1]), int(b["w"][2]))   # числа з JSON — дробові
