@@ -29,8 +29,8 @@ MY = 111200.0
 W = int((LON1 - LON0) * MX / M_PER_TILE)
 H = int((LAT1 - LAT0) * MY / M_PER_TILE)
 S = 3                                                  # пікселів карти на тайл: 1 піксель = 1 м
+PLAZA = (300, 190)                                     # півосі площі перед ратушею, пікселі гри
 
-START_LL = (48.527685397432364, 25.838513207445327)   # точка, з якої починаємо гру
 
 # типи землі (R у map.png)
 SNOW, ROAD, STREET, PAVER, TRACK, ICE, FIELD, GRASS, FOREST, YARD, CEMETERY = range(11)
@@ -412,25 +412,37 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     node_tags, ways, rels = load()
     ground, fine = rasterize(ways, rels)
-    Image.fromarray(fine.astype(np.uint8), "L").save(os.path.join(OUT, "map.png"))
     blds = buildings(ways, node_tags)
     bmask = building_mask(blds)
+    # центральна площа: мощений майданчик перед ратушею (в OSM для Заставни не позначений)
+    hall_ll = next(ll for ll, t in node_tags if t.get("amenity") == "townhall")
+    hx, hy = to_px(*hall_ll)
+    plaza = (hx + 20, hy + 70)
+    yy, xx = np.mgrid[0:H * S, 0:W * S]
+    k = S / TILE
+    in_plaza = ((xx - plaza[0] * k) / (PLAZA[0] * k)) ** 2 + ((yy - plaza[1] * k) / (PLAZA[1] * k)) ** 2 <= 1.0
+    in_plaza &= ~bmask & (fine != ICE)
+    fine[in_plaza] = PAVER
+    blocks = in_plaza.reshape(H, S, W, S).sum(axis=(1, 3))
+    ground[blocks >= S * S // 2] = PAVER
+    Image.fromarray(fine.astype(np.uint8), "L").save(os.path.join(OUT, "map.png"))
     tr = trees(ground, bmask)
     holes = ice_holes(ground)
-    sx, sy = to_px(START_LL[1], START_LL[0])
-    start = nearest(ground, sx, sy, (STREET, ROAD, PAVER, TRACK, SNOW), bmask)
     post_ll = next(ll for ll, t in node_tags if t.get("amenity") == "post_office")
-    hall_ll = next(ll for ll, t in node_tags if t.get("amenity") == "townhall")
     post = nearest(ground, *to_px(*post_ll), (PAVER, STREET, ROAD, SNOW, YARD), bmask)
     hall = nearest(ground, *to_px(*hall_ll), (PAVER, STREET, SNOW, YARD), bmask)
     bm = nd.binary_dilation(bmask, iterations=2)
     post = free_spot(bm, ground, post, 20, 50, 40)                       # стійка + посилки під нею
     car = free_spot(bm, ground, (post[0] + 150, post[1] + 40), 85, 70, 18)
-    npc = free_spot(bm, ground, (hall[0] - 60, hall[1] + 20), 22, 50, 12)
-    xmas = free_spot(bm, ground, (hall[0] + 40, hall[1] - 10), 20, 105, 12)
-    snowmen = [free_spot(bm, ground, (hall[0] + dx, hall[1] + dy), 16, 48, 10) for dx, dy in ((-110, 30), (120, 50))]
+    # усе на передній (південній) частині площі, щоб будинок не затуляв
+    fx, fy = plaza[0], plaza[1] + 110
+    start = free_spot(bm, ground, (fx, fy), 18, 60, 12)
+    xmas = free_spot(bm, ground, (fx + 70, fy - 30), 20, 110, 12)
+    npc = free_spot(bm, ground, (fx - 80, fy - 10), 22, 60, 12)
+    snowmen = [free_spot(bm, ground, (fx + dx, fy + dy), 16, 50, 10) for dx, dy in ((-170, 40), (170, 30))]
     keep_clear = [start, post, car, npc, xmas] + snowmen + holes
     tr = [t for t in tr if all((t[0] - c[0]) ** 2 + (t[1] - c[1]) ** 2 > 110 ** 2 for c in keep_clear)]
+    tr = [t for t in tr if ((t[0] - plaza[0]) / (PLAZA[0] + 40)) ** 2 + ((t[1] - plaza[1]) / (PLAZA[1] + 40)) ** 2 > 1.0]
     data = {"w": W, "h": H, "tile": TILE, "m_per_tile": M_PER_TILE, "map_scale": S, "buildings": blds, "trees": tr,
             "holes": holes, "start": start, "post": post, "post_building": [round(v) for v in to_px(*post_ll)],
             "townhall": hall, "car": car, "npc": npc, "xmas": xmas, "snowmen": snowmen}

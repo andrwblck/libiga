@@ -1,8 +1,11 @@
-extends StaticBody2D
+extends Node2D
 ## Будівля міста (з OpenStreetMap, див. tools/gen_city.py): піксельне псевдо-3D.
 ## Стіни, що дивляться на камеру (на південь) — з вікнами по поверхах і дверима;
 ## засніжений дах з кольоровим звисом, гребенем і схилами; комин; у церкви — баня з хрестом.
-## Точка вузла — найнижча точка контуру (для Y-сортування з героєм), колізія — контур на землі.
+## Колізія — контур на землі (окреме StaticBody2D у неsортованому шарі).
+## Y-сортування з героєм: поки герой поруч, точка вузла по Y = передня (нижня) лінія контуру саме
+## під героєм — тоді біля кутів повернутих будинків герой не «пірнає» за стіну. Малюнок при цьому
+## лишається на місці (зсув компенсуємо в _draw).
 ## Та сама логіка — у tools/preview_city.py.
 
 const INK := Color8(34, 30, 40)
@@ -19,9 +22,14 @@ var roof := Color.WHITE
 var ridge := PackedVector2Array()  # гребінь (2 точки) або порожньо
 var polys: Array = []              # [PackedVector2Array, Color] — готові до малювання
 var lines: Array = []              # [PackedVector2Array, Color, ширина]
+var base := Vector2.ZERO           # точка, відносно якої задано контур (низ контуру)
+var minx := 0.0
+var maxx := 0.0
+var body: StaticBody2D
+var hero: Node2D
 
-## b — запис з city.json
-func setup(b: Dictionary) -> void:
+## b — запис з city.json; solids — куди класти колізію (не Y-сортований вузол)
+func setup(b: Dictionary, solids: Node = null) -> void:
 	var p: Array = b["p"]
 	var maxy := -INF
 	var sx := 0.0
@@ -29,8 +37,14 @@ func setup(b: Dictionary) -> void:
 		maxy = maxf(maxy, p[i + 1])
 		sx += p[i]
 	position = Vector2(roundf(sx / (p.size() / 2)), maxy)
+	base = position
 	for i in range(0, p.size(), 2):
 		pts.append(Vector2(p[i], p[i + 1]) - position)
+	minx = INF
+	maxx = -INF
+	for q in pts:
+		minx = minf(minx, q.x)
+		maxx = maxf(maxx, q.x)
 	h = float(b["h"])
 	kind = b["k"]
 	wall = Color8(int(b["w"][0]), int(b["w"][1]), int(b["w"][2]))   # числа з JSON — дробові
@@ -38,8 +52,45 @@ func setup(b: Dictionary) -> void:
 	if b["rg"] != null:
 		var rg: Array = b["rg"]
 		ridge = PackedVector2Array([Vector2(rg[0], rg[1]) - position, Vector2(rg[2], rg[3]) - position])
+	body = StaticBody2D.new()
+	body.position = position
 	_collision()
+	if solids:
+		solids.add_child(body)
+	else:
+		add_child(body)
+		body.position = Vector2.ZERO
 	_build()
+
+func _exit_tree() -> void:
+	if is_instance_valid(body) and body.get_parent() != self:
+		body.queue_free()
+
+## Передня (нижня) лінія контуру над точкою x (відносно base)
+func front_y(x: float) -> float:
+	x = clampf(x, minx + 0.5, maxx - 0.5)
+	var best := -INF
+	var n := pts.size()
+	for i in n:
+		var a := pts[i]
+		var c := pts[(i + 1) % n]
+		if (a.x - x) * (c.x - x) <= 0.0 and absf(c.x - a.x) > 0.001:
+			best = maxf(best, a.y + (c.y - a.y) * (x - a.x) / (c.x - a.x))
+	return best if best > -INF else 0.0
+
+func _physics_process(_delta: float) -> void:
+	if hero == null or not is_instance_valid(hero):
+		hero = get_tree().get_first_node_in_group("player")
+		if hero == null:
+			return
+	var rel := hero.global_position - base
+	var key := 0.0
+	if rel.x > minx - 30.0 and rel.x < maxx + 30.0 and rel.y > -h - 200.0 and rel.y < 40.0:
+		key = front_y(rel.x)
+	var y := base.y + key
+	if y != position.y:
+		position.y = y
+		queue_redraw()
 
 func _collision() -> void:
 	var parts := Geometry2D.decompose_polygon_in_convex(pts)
@@ -50,7 +101,7 @@ func _collision() -> void:
 		var shape := ConvexPolygonShape2D.new()
 		shape.points = part
 		cs.shape = shape
-		add_child(cs)
+		body.add_child(cs)
 
 static func _shade(c: Color, k: float) -> Color:
 	return Color(clampf(c.r * k, 0, 1), clampf(c.g * k, 0, 1), clampf(c.b * k, 0, 1))
@@ -165,6 +216,7 @@ func _build() -> void:
 		lines.append([PackedVector2Array([c, c + up]), INK, 1.0])
 
 func _draw() -> void:
+	draw_set_transform(Vector2(0, base.y - position.y))   # малюнок на місці, хоч точка сортування зсунулась
 	for p in polys:
 		draw_colored_polygon(p[0], p[1])
 	for l in lines:

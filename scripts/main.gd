@@ -25,6 +25,7 @@ var world_size := Vector2.ZERO
 var map_img: Image
 var map_scale := 3.0                 # пікселів карти на тайл
 var entities: Node2D                 # усе, що сортується по висоті (Y-sort)
+var solids: Node2D                   # колізії будівель (без сортування)
 var chunks := {}                     # Vector2i -> {"b": [...], "t": [...]}
 var loaded := {}                     # Vector2i -> [вузли]
 var stream_timer := 0.0
@@ -40,6 +41,8 @@ var SQUARE := Vector2.ZERO           # площа біля ратуші: яли�
 func _ready() -> void:
 	_load_city()
 	_build_ground()
+	solids = Node2D.new()
+	add_child(solids)
 	entities = Node2D.new()
 	entities.y_sort_enabled = true
 	add_child(entities)
@@ -153,7 +156,7 @@ func _stream(force := false) -> void:
 		if chunks.has(c):
 			for b in chunks[c]["b"]:
 				var node := BUILDING.new()
-				node.setup(b)
+				node.setup(b, solids)
 				entities.add_child(node)
 				nodes.append(node)
 			for t in chunks[c]["t"]:
