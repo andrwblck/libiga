@@ -66,7 +66,7 @@ func _ready() -> void:
 	v.add_child(txt)
 	var txt2 := Label.new()
 	txt2.text = "E робить усе поруч: говорити, рибалити,\n" \
-		+ "город, пес, хата (стрім, магазин, сон), пікап."
+		+ "город, хата (стрім, магазин, шафа, сон), пікап."
 	_style(txt2, 11, Color.WHITE, 3)
 	v.add_child(txt2)
 	var txt3 := Label.new()

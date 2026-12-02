@@ -130,21 +130,9 @@ func _ready() -> void:
 	assert(p.fishing == p.Fishing.NONE, "вудка не змоталась")
 	assert(not p.rod.visible, "вудка не схована")
 
-	# 3. пес: підняти на плечі, пройтись, опустити
-	var dog = get_tree().get_first_node_in_group("dog")
-	assert(dog != null, "немає пса")
-	p.global_position = dog.global_position + Vector2(-20, 0)
-	p._interact()
-	assert(p.carrying_dog == dog and not dog.visible, "пес не піднявся")
-	await frames(2)
-	assert(p.sprite.frame == p.FRAME_CARRY, "немає кадру з псом на плечах")
-	Input.action_press("move_right")
-	await frames(10)
-	Input.action_release("move_right")
-	assert(p.sprite.frame in p.FRAMES_CARRY_WALK or p.sprite.frame == p.FRAME_CARRY, "немає ходьби з псом")
-	# ходьба без пса: кадри мають мінятися (ноги рухаються)
+	# 3. ходьба: кадри мають мінятися (ноги рухаються)
+	p.global_position = Vector2(1360, 700)
 	var seen := {}
-	p._interact()
 	Input.action_press("move_left")
 	for i in 40:
 		await get_tree().physics_frame
@@ -157,14 +145,6 @@ func _ready() -> void:
 	assert(main.surface_at(main.HOUSE_BASE + Vector2(0, 40)) == "wood", "тераса не визначається")
 	assert(main.surface_at(Vector2(200, 1400)) == "snow", "сніг не визначається")
 	assert(seen.size() >= 4, "ноги не рухаються")
-	p._interact()  # знову взяти пса, щоб далі перевірити опускання
-	if p.carrying_dog == null:
-		p.global_position = dog.global_position + Vector2(-20, 0)
-		p._interact()
-	p._interact()
-	assert(p.carrying_dog == null and dog.visible, "пес не опустився")
-	await frames(30)
-	print("пес: підняв і опустив, зараз стан ", dog.state)
 
 	# 4. розмова з дідом і продаж риби
 	Game.fish_count = 2
@@ -394,7 +374,6 @@ func _ready() -> void:
 
 	# 10. онлайн-магазин, доставка, пікап
 	var ui10 = main.get_node("UI")
-	get_tree().get_first_node_in_group("dog").global_position = Vector2(600, 900)  # пес бігає випадково — хай не крутиться під ногами
 	Game.bank = 30000
 	Game.orders = []
 	Game.home_items = []
@@ -504,25 +483,7 @@ func _ready() -> void:
 	p._start_throw()
 	await frames(50)
 	assert(Game.mice_caught == caught12 + 1, "банка не перелетіла паркан")
-	# E діє на найближче: пес, що підбіг, не перебиває двері…
-	var dog12 = get_tree().get_first_node_in_group("dog")
-	var door12 = get_tree().get_first_node_in_group("door")
-	p.global_position = door12.global_position + Vector2(0, 20)
-	dog12.global_position = p.global_position + Vector2(30, 0)
-	p._interact()
-	assert(ui12.house_panel.visible and p.carrying_dog == null, "пес перебив двері")
-	ui12.close_house_menu()
-	await frames(3)
-	# …а пес упритул береться на руки навіть біля дверей
-	p.global_position = door12.global_position + Vector2(0, 40)
-	dog12.global_position = p.global_position + Vector2(6, 0)
-	p._interact()
-	assert(p.carrying_dog == dog12 and not ui12.house_panel.visible, "пес упритул не піднявся")
-	p._interact()
-	await frames(3)
-	assert(p.carrying_dog == null, "пес не опустився")
 	# меню хати відкривається з краю тераси (не тільки впритул до дверей)
-	dog12.global_position = Vector2(400, 400)  # пес бігає де завгодно — відводимо, щоб тест не залежав від випадку
 	p.global_position = main.HOUSE_BASE + Vector2(0, 52)
 	p._interact()
 	assert(ui12.house_panel.visible, "з тераси не відкривається меню хати")
@@ -604,15 +565,17 @@ func _ready() -> void:
 	assert(int(Game.gifts.get("woody_pop", 0)) == 1 and w_wr._have("woody_pop") == 1, "подарунок не зберігся")
 	for w_id in Game.START_GIFTS:  # кожен подарунок має картинку і стоїть у шафі
 		assert(w_wr._tex(w_id) != null and w_wr.ITEMS.has(w_id), "подарунок %s без картинки чи не в шафі" % w_id)
-	# старе збереження (була тільки фігурка) отримує нові книги один раз
-	Game.apply_save({"gifts": {"woody_pop": 1}})
-	assert(Game.gifts.get("book_misha", 0) == 1 and Game.gifts.get("woody_pop", 0) == 1, "нові книги не дійшли в старе збереження")
-	Game.gifts.erase("book_misha")
+	# старе збереження: прибрані подарунки зникають, нові стартові доходять один раз
+	Game.apply_save({"gifts": {"woody_pop": 1, "book_misha": 1, "leb1ga_pop": 1}, "gifts_granted": ["woody_pop", "book_misha", "leb1ga_pop"]})
+	assert(not Game.gifts.has("book_misha") and not Game.gifts.has("leb1ga_pop"), "прибрані подарунки лишились у збереженні")
+	assert(Game.gifts.get("raptor", 0) == 1 and Game.gifts.get("woody_pop", 0) == 1, "нові подарунки не дійшли в старе збереження")
+	Game.gifts.erase("raptor")
 	Game.save_game()
 	Game.apply_save(Game.load_save())
-	assert(not Game.gifts.has("book_misha"), "виданий подарунок повернувся сам")
+	assert(not Game.gifts.has("raptor"), "виданий подарунок повернувся сам")
 	Game.gifts = Game.START_GIFTS.duplicate()
 	Game.gifts_granted = Game.START_GIFTS.keys()
+	assert(get_tree().get_nodes_in_group("dog").is_empty() and Game.GIFTS.size() == 3, "лишились пес чи старі подарунки")
 	print("шафа: ok, прокрутка ", int(w_wr.scroll), " з ", int(w_wr.max_scroll()))
 	print("аудит: ok")
 
@@ -622,6 +585,6 @@ func _ready() -> void:
 	assert(get_tree().paused and ui.pause_panel.visible, "пауза не вмикається")
 	ui.toggle_pause()
 	assert(not get_tree().paused, "пауза не вимикається")
-	Game.sfx("bark", p.global_position)
+	Game.sfx("glass", p.global_position)
 	print("SMOKE OK")
 	get_tree().quit()

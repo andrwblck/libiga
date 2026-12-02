@@ -18,7 +18,7 @@ const POND_CENTER := Vector2(640, 1200)
 const CAR_POS := Vector2(1540, 610)
 const PLAYER_START := Vector2(1280, 660)
 const NPC_POS := Vector2(1176, 690)
-const DOG_POS := Vector2(1380, 700)
+const OPEN_SPOT := Vector2(1380, 700)  # вільна галявина біля хати (без декорацій)
 const BABA_POS := Vector2(992, 690)  # Баба Галя біля хвіртки городу
 # нори мишей біля городу
 const MOUSE_HOLES := [Vector2(700, 430), Vector2(1094, 520), Vector2(780, 724)]
@@ -30,7 +30,6 @@ var player_scene: PackedScene = load("res://scenes/player.tscn")
 const MOUSE := preload("res://scripts/mouse.gd")
 var mouse_timer := 20.0
 var npc_scene: PackedScene = load("res://scenes/npc.tscn")
-var dog_scene: PackedScene = load("res://scenes/dog.tscn")
 var baba_scene: PackedScene = load("res://scenes/baba.tscn")
 var daylight := CanvasModulate.new()
 var flakes: CPUParticles2D
@@ -78,7 +77,6 @@ var autosave_timer := 10.0
 
 func save_state() -> Dictionary:
 	var hero = get_tree().get_first_node_in_group("player")
-	var dog = get_tree().get_first_node_in_group("dog")
 	var farm = get_tree().get_first_node_in_group("farm")
 	var npcs := {}
 	for n in get_tree().get_nodes_in_group("npcs"):
@@ -86,16 +84,13 @@ func save_state() -> Dictionary:
 			npcs["grouch_done"] = n.quest_done
 		elif n.get("npc_name") == "Баба Галя":
 			npcs["baba_met"] = n.met
-	var dog_pos: Vector2 = hero.global_position if dog.carried else dog.global_position
 	return {
 		"player": [hero.global_position.x, hero.global_position.y], "hp": hero.hp,
-		"dog": [dog_pos.x, dog_pos.y],
 		"farm": farm.save_state(), "npcs": npcs,
 	}
 
 func load_state(w: Dictionary) -> void:
 	var hero = get_tree().get_first_node_in_group("player")
-	var dog = get_tree().get_first_node_in_group("dog")
 	var farm = get_tree().get_first_node_in_group("farm")
 	if w.has("player"):
 		hero.global_position = Vector2(w["player"][0], w["player"][1])
@@ -103,8 +98,6 @@ func load_state(w: Dictionary) -> void:
 	if w.has("hp"):
 		hero.hp = int(w["hp"])
 		Game.hp_changed.emit(hero.hp, hero.max_hp)
-	if w.has("dog"):
-		dog.global_position = Vector2(w["dog"][0], w["dog"][1])
 	if w.has("farm"):
 		farm.load_state(w["farm"])
 	var npcs: Dictionary = w.get("npcs", {})
@@ -347,7 +340,7 @@ func _build_nature() -> void:
 			y += step
 	blocked.append(Rect2(PLAYER_START - Vector2(80, 60), Vector2(160, 120)))
 	blocked.append(Rect2(CAR_POS - Vector2(110, 90), Vector2(220, 130)))
-	for spot in [NPC_POS, DOG_POS, PARCEL_SPOT] + SNOWMEN + MOUSE_HOLES:
+	for spot in [NPC_POS, OPEN_SPOT, PARCEL_SPOT] + SNOWMEN + MOUSE_HOLES:
 		blocked.append(Rect2(spot - Vector2(50, 50), Vector2(100, 90)))
 	blocked.append(Rect2(880, 620, 96, 300))  # стежка від хвіртки городу до дороги
 	# дерева і кущі всередині
@@ -447,9 +440,6 @@ func _spawn_characters() -> void:
 	var baba := baba_scene.instantiate()
 	baba.position = BABA_POS
 	entities.add_child(baba)
-	var dog := dog_scene.instantiate()
-	dog.position = DOG_POS
-	entities.add_child(dog)
 	var cam: Camera2D = player.get_node("Camera2D")
 	cam.limit_left = 0
 	cam.limit_top = 0

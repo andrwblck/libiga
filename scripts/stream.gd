@@ -16,7 +16,6 @@ const STAGE := Vector2(480, 268)
 const TORSO_RECT := Rect2(183, 173, 125, 41)   # де лежить вирізаний тулуб
 const HEAD_RECT := Rect2(204, 105, 82, 77)     # де лежить вирізана голова
 const NECK := Vector2(244, 178)                # голова обертається навколо шиї
-const DOG_FEET := Vector2(334, 232)
 const LIKE_AT := Vector2(103, 236)             # зелена позначка на референсі
 const BAN_AT := Vector2(102, 160)              # червона позначка
 const CHAT_AT := Rect2(355, 88, 108, 178)      # зелена рамка (монітор)
@@ -25,7 +24,6 @@ var stage := Node2D.new()
 var bg := Sprite2D.new()
 var torso := Sprite2D.new()
 var head := Sprite2D.new()
-var dog := Sprite2D.new()
 # анімація стрімера: таймери реакцій (скільки ще триває), без твінів
 var nod := 0.0
 var shake_rot := 0.0
@@ -36,7 +34,6 @@ var hop_t := 0.0
 const NOD_TIME := 0.4
 const SHAKE_TIME := 0.5
 const HOP_TIME := 0.35
-var dog_bark := 0.0
 var hud := Label.new()
 var end_btn := Button.new()
 var popup := PanelContainer.new()
@@ -61,7 +58,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	stage.show_behind_parent = true  # шари кімнати — під інтерфейсом, який малює _draw
 	add_child(stage)
-	for sp in [bg, torso, head, dog]:
+	for sp in [bg, torso, head]:
 		sp.centered = false
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		stage.add_child(sp)
@@ -70,13 +67,6 @@ func _ready() -> void:
 	torso.offset = Vector2(-TORSO_RECT.size.x / 2.0, -TORSO_RECT.size.y)  # дихає від стола вгору
 	head.texture = load("res://assets/stream_head.png")
 	head.offset = HEAD_RECT.position - NECK
-	dog.texture = load("res://assets/dog.png")
-	dog.hframes = 12
-	dog.centered = true
-	dog.offset = Vector2(0, -16)
-	dog.scale = Vector2(1.7, 1.7)
-	dog.flip_h = true  # дивиться на стрімера
-	dog.position = DOG_FEET
 
 	hud.position = Vector2(8, 6)
 	_style(hud, 11, Color.WHITE)
@@ -223,11 +213,6 @@ func _animate_hero(delta: float = 0.0) -> void:
 	torso.scale.y = 1.0 + breath * 0.015
 	head.position = NECK + Vector2(0, -breath * 0.7 - hop + nod)
 	head.rotation = sin(elapsed * 1.1) * 0.03 + shake_rot
-	# пес: сидить і дихає; на донат — гавкає
-	if dog_bark > 0.0:
-		dog.frame = 9 + mini(2, int((0.8 - dog_bark) * 4.0))
-	else:
-		dog.frame = 7 + int(elapsed * 1.5) % 2
 
 func _check_reputation() -> void:
 	if Game.reputation <= 0 and not ended:
@@ -267,8 +252,6 @@ func _process(delta: float) -> void:
 		Game.add_bank(d)
 		earned += d
 		Game.sfx("quest")
-		Game.sfx("bark")
-		dog_bark = 0.8
 		_toast("ДОНАТ %s на банку!" % Game.money(d))
 	# повідомлення пливуть угору; найстаріші — зверху
 	var target_y := chat_rect().end.y - MSG_H - 4
@@ -300,7 +283,6 @@ func _process(delta: float) -> void:
 			floaters.erase(f)
 	shake = maxf(0.0, shake - delta)
 	position = Vector2(randf_range(-3, 3), randf_range(-3, 3)) if shake > 0.0 else Vector2.ZERO
-	dog_bark = maxf(0.0, dog_bark - delta)
 	_animate_hero(delta)
 	hud.text = "LIVE   глядачі: %d   банка: %s (+%s)\nрепутація: %d   серія: %d" % [viewers, Game.money(Game.bank), Game.money(earned), Game.reputation, combo]
 	queue_redraw()

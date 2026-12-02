@@ -55,7 +55,7 @@ func _build_fence() -> void:
 		main._add_prop("res://assets/fence_v.png", Vector2(AREA.position.x + 2, y + 32), 32, Vector2.ZERO)
 		main._add_prop("res://assets/fence_v.png", Vector2(AREA.end.x - 4, y + 32), 32, Vector2.ZERO)
 		y += 32
-	# паркан — на шарі 5 (16): блокує героя і пса, але банка через нього перелітає
+	# паркан — на шарі 5 (16): блокує героя, але банка через нього перелітає
 	main._add_wall(Rect2(AREA.position.x, AREA.position.y - 8, AREA.size.x, 10), FENCE_LAYER)
 	main._add_wall(Rect2(AREA.position.x, AREA.end.y - 8, GATE_X.x - AREA.position.x, 10), FENCE_LAYER)
 	main._add_wall(Rect2(GATE_X.y, AREA.end.y - 8, AREA.end.x - GATE_X.y, 10), FENCE_LAYER)

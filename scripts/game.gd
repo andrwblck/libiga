@@ -56,27 +56,13 @@ const SHOP_ORDER := ["armor", "mavic", "boots", "tyre", "wheel"]
 const GIFTS := {
 	"woody_pop": {"short": "Вуді №487", "name": "Фігурка «Вуді Вудпекер» №487 у коробці",
 		"desc": "Вінілова фігурка дятла, серія Animation. Не розпакована!", "tex": "res://assets/gifts/woody_pop.png"},
-	"leb1ga_pop": {"short": "Leb1ga №01", "name": "Фанко-фігурка «Leb1ga» №01",
-		"desc": "Капелюх, кучері, тапки-рибки, золотий ключ і скриня. На підставці — табличка «Leb1ga».", "tex": "res://assets/gifts/leb1ga_pop.png"},
 	"raptor": {"short": "Раптор", "name": "Ароматизатор «Раптор» на підставці",
 		"desc": "Білий пікап з двома темно-синіми смугами. Чіпляєш у машину — і пахне.", "tex": "res://assets/gifts/raptor.png"},
-	"gun_man": {"short": "З пістолетом", "name": "Фігурка «Чоловік у костюмі з пістолетом»",
-		"desc": "Чорний костюм, водолазка, усмішка. В одній руці горнятко, в другій — пістолет.", "tex": "res://assets/gifts/gun_man.png"},
 	"knit_pillow": {"short": "Подушка", "name": "В'язана подушка «Пляжний сезон»",
 		"desc": "Сіра в'язана подушка з формами в помаранчевому в'язаному купальнику. Ручна робота!", "tex": "res://assets/gifts/knit_pillow.png"},
-	"dog_books": {"short": "Пес з клешнею", "name": "Фігурка «Наш чау-чау на книжках»",
-		"desc": "Пухнастий пес сидить на стосі книжок і гордо тримає в зубах клешню краба.", "tex": "res://assets/gifts/dog_books.png"},
-	"book_fish": {"short": "Риба навколо нас", "name": "Книга «Риба навколо нас»",
-		"desc": "Величезна риба несе героя крізь космос.", "tex": "res://assets/gifts/book_fish.png"},
-	"book_legion": {"short": "Ми Легіон", "name": "Книга «Ми Легіон (Ми чат)» — Денніс І. Тейлор",
-		"desc": "Кораблі над планетою, а навколо чат: «МІШААА», «ОГО!!!», «ПОЛЕТІЛИ».", "tex": "res://assets/gifts/book_legion.png"},
-	"book_wof": {"short": "Гав-дзяв", "name": "Книга «Гав-дзяв — сказав Майкл»",
-		"desc": "Пухнастий рудий пес на обкладинці і сліди лапок.", "tex": "res://assets/gifts/book_wof.png"},
-	"book_misha": {"short": "Мішаленд", "name": "Книга «Мішаленд» — Марк-Уве Клінг",
-		"desc": "«Ваша необхідна посилка від…» Чоловік у костюмі з фіолетовим раком.", "tex": "res://assets/gifts/book_misha.png"},
 }
 ## Що вже стоїть у шафі на початку гри. Нове сюди — з'явиться і в старих збереженнях (один раз).
-const START_GIFTS := {"leb1ga_pop": 1, "raptor": 1, "gun_man": 1, "knit_pillow": 1, "woody_pop": 1, "dog_books": 1, "book_fish": 1, "book_legion": 1, "book_wof": 1, "book_misha": 1}
+const START_GIFTS := {"raptor": 1, "knit_pillow": 1, "woody_pop": 1}
 const DELIVERY_HOURS := 3.0
 const CAR_SLOTS := 20
 var bank := 0              # гривні на банці
@@ -210,7 +196,7 @@ var sound_on := true   # увесь звук (шина Master)
 var music_on := true   # тільки музика
 
 const SETTINGS := "user://settings.cfg"
-const SFX := ["bark", "bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
+const SFX := ["bite", "cast", "catch", "click", "coin", "fail", "glass", "hit", "hurt",
 	"pickup", "putdown", "quest", "reel", "slime_die", "splash", "talk", "throw",
 	"dig", "water", "pluck", "spray", "harvest", "plant", "sleep", "squeak", "boom",
 	"step_snow1", "step_snow2", "step_snow3", "step_stone1", "step_stone2", "step_stone3", "step_wood1", "step_wood2"]

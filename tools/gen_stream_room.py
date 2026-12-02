@@ -3,7 +3,7 @@
   stream_bg.png    — кімната без стрімера і пса (місце під ними зафарбоване), без позначок фломастером
   stream_torso.png — тулуб стрімера (дихає)
   stream_head.png  — голова з навушниками (киває, мотає головою)
-Пса в грі малюємо нашим анімованим спрайтом (assets/dog.png).
+Пса на картинці зафарбовуємо (у грі його немає).
 Запуск: python3 tools/gen_stream_room.py   (pillow, numpy, opencv-python-headless)"""
 import os
 import numpy as np
