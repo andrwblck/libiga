@@ -1,6 +1,8 @@
 """Карта міста Заставна з даних OpenStreetMap (© учасники OpenStreetMap, ODbL).
 
 Вхід: tools/city/zastavna.osm (вивантаження з api.openstreetmap.org/api/0.6/map?bbox=...)
+      tools/city/ms_buildings.geojsonl.gz — контури будівель Microsoft Global ML Building Footprints (ODbL),
+      вирізка по межах міста: додаємо ті, яких немає в OSM (у OSM для Заставни намальовано лише частину хат)
 Вихід:
   assets/city/map.png   — 1 піксель = 1 метр (сірі відтінки = тип землі); у грі шейдер малює з неї землю
   assets/city/city.json — будівлі (контур у пікселях гри, висота стін, кольори, гребінь даху),
@@ -308,6 +310,43 @@ def buildings(ways, node_tags):
     return out
 
 
+MS_SRC = os.path.join(HERE, "city", "ms_buildings.geojsonl.gz")
+
+
+def add_ms_buildings(blds, ground):
+    """Додає будинки Microsoft, які не перекриваються з будівлями OSM і не стоять на дорозі чи льоду."""
+    import gzip
+    if not os.path.exists(MS_SRC):
+        return 0
+    occ = building_mask(blds)
+    occ = nd.binary_dilation(occ, iterations=1)
+    k = S / TILE
+    ways = {}
+    for i, line in enumerate(gzip.open(MS_SRC, "rt")):
+        ring = [tuple(p) for p in json.loads(line)]
+        if ring[0] != ring[-1]:
+            ring.append(ring[0])
+        ways["ms%d" % i] = (ring, {"building": "yes"})
+    extra = buildings(ways, [])
+    added = 0
+    for b in extra:
+        xs, ys = b["p"][0::2], b["p"][1::2]
+        img = Image.new("L", (W * S, H * S), 0) if False else None
+        x0, x1 = max(0, int(min(xs) * k)), min(W * S - 1, int(max(xs) * k) + 1)
+        y0, y1 = max(0, int(min(ys) * k)), min(H * S - 1, int(max(ys) * k) + 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        if occ[y0:y1 + 1, x0:x1 + 1].mean() > 0.12:
+            continue                                     # уже є в OSM
+        cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+        g = ground[min(H - 1, int(cy // TILE)), min(W - 1, int(cx // TILE))]
+        if g in (ROAD, STREET, ICE):
+            continue
+        blds.append(b)
+        added += 1
+    return added
+
+
 def building_mask(blds):
     img = Image.new("L", (W * S, H * S), 0)
     d = ImageDraw.Draw(img)
@@ -566,6 +605,9 @@ def main():
     node_tags, ways, rels = load()
     ground, fine = rasterize(ways, rels)
     blds = buildings(ways, node_tags)
+    n_osm = len(blds)
+    n_ms = add_ms_buildings(blds, ground)
+    print("будівель з OSM %d, додано з Microsoft Building Footprints %d" % (n_osm, n_ms))
     bmask = building_mask(blds)
     # центральна площа: мощений майданчик перед ратушею (в OSM для Заставни не позначений)
     hall_ll = next(ll for ll, t in node_tags if t.get("amenity") == "townhall")
