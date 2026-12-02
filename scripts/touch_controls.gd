@@ -58,7 +58,7 @@ func release_all() -> void:
 	_move_knob(JOY_HOME)
 
 func _exit_tree() -> void:
-	release_all()  # перехід у стрім/поїздку/меню — нічого не лишається натиснутим
+	release_all()  # перехід у поїздку/меню — нічого не лишається натиснутим
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:

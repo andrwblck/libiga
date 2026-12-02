@@ -65,7 +65,7 @@ func _ready() -> void:
 	_build_winter()
 	add_to_group("world")
 	Game.playing = true
-	Game.play_music()  # після стріму/поїздки музика знову грає
+	Game.play_music()  # після поїздки музика знову грає
 	if not Game.pending_world.is_empty():
 		load_state(Game.pending_world)
 		Game.pending_world = {}

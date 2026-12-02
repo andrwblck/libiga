@@ -311,66 +311,13 @@ func _ready() -> void:
 	await frames(2)
 	print("збереження: ok")
 
-	# 9. хата і стрім
+	# 9. хата
 	var ui9 = main.get_node("UI")
 	ui9.house_menu()
 	assert(ui9.house_panel.visible and Game.in_dialogue, "меню хати не відкрилось")
 	ui9.close_house_menu()
 	await frames(2)
-	var stream = load("res://scenes/stream.tscn").instantiate()
-	add_child(stream)
-	await frames(3)
-	print("стрім: сцена живе, чат ", stream.chat_rect(), " лайк ", stream.like_center(), " бан ", stream.ban_center())
-	stream.spawn_timer = 99999.0
-	stream.donate_timer = 99999.0
-	var g9: int = Game.bank
-	Game.reputation = 50
-	var good = stream.spawn_message(true)
-	stream.judge(good, true)
-	assert(Game.bank == g9 + stream.LIKE_COINS and Game.reputation == 51, "лайк нормального коменту не дав грошей на банку")
-	var bad = stream.spawn_message(false)
-	stream.judge(bad, true)
-	assert(Game.reputation == 51 - stream.WRONG_REP and stream.combo == 0, "лайк токсика мав зняти репутацію")
-	# перетягування мишкою/пальцем: токсичний коментар — на БАН
-	var toxic = stream.spawn_message(false)
-	await frames(30)
-	var start: Vector2 = toxic["pos"] + Vector2(20, 10)
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = true
-	ev.position = start
-	stream._input(ev)
-	assert(stream.dragging == toxic, "коментар не береться")
-	var mv := InputEventMouseMotion.new()
-	mv.position = stream.ban_center() + Vector2(20, 10) - Vector2(stream.msg_w(), stream.MSG_H) / 2.0  # центр коментаря над кнопкою
-	stream._input(mv)
-	await frames(2)
-	var rel := InputEventMouseButton.new()
-	rel.button_index = MOUSE_BUTTON_LEFT
-	rel.pressed = false
-	rel.position = mv.position
-	var g10: int = Game.bank
-	stream._input(rel)
-	assert(Game.bank == g10 + stream.BAN_COINS and not stream.messages.has(toxic), "перетягування на БАН не спрацювало")
-	# пропущений токсик
-	await frames(2)
-	var rep0: int = Game.reputation
-	var missed = stream.spawn_message(false)
-	missed["age"] = 999.0
-	await frames(2)
-	assert(Game.reputation == rep0 - stream.MISSED_TOXIC_REP, "пропущений токсик без штрафу")
-	Game.store_stream_result()
-	assert(int(Game.load_save().get("reputation", -1)) == Game.reputation, "репутація не збереглась")
-	# стрімер — персонаж: реагує головою (перевіряємо ДО видалення сцени)
-	stream._react_bad()
-	await frames(4)
-	assert(absf(stream.shake_rot) > 0.01, "стрімер не реагує на помилку")
-	stream._react_good()
-	await frames(4)
-	assert(stream.nod > 0.0, "стрімер не киває")
-	print("стрім: ok, репутація ", Game.reputation, ", золото ", Game.gold)
-	stream.queue_free()
-	await frames(2)
+	print("хата: ok")
 
 	# 10. онлайн-магазин, доставка, пікап
 	var ui10 = main.get_node("UI")
@@ -521,62 +468,6 @@ func _ready() -> void:
 	Game.pending_world = {}
 	# підсумок після стріму замість «Прогрес завантажено»
 	Game.return_note = ""
-	# 13. шафа з подарунками: відкривається з меню хати, гортається, торкання вибирає річ, «Назад» — у меню хати
-	Game.in_dialogue = false
-	Game.home_items = ["tyre", "tyre", "armor"]
-	ui12.house_menu()
-	ui12._on_house_wardrobe()
-	await frames(2)
-	var w_wr = ui12.wardrobe
-	assert(w_wr.visible and not ui12.house_panel.visible and ui12.modal_open(), "шафа не відкрилась")
-	assert(w_wr.max_scroll() > 0.0, "шафу нема куди гортати")
-	var w_tyre_i: int = w_wr.ITEMS.find("tyre")
-	var w_tap_at: Vector2 = w_wr._cell_rect(w_tyre_i).get_center()
-	var w_press := InputEventMouseButton.new()
-	w_press.button_index = MOUSE_BUTTON_LEFT
-	w_press.pressed = true
-	w_press.position = w_tap_at
-	w_wr._gui_input(w_press)
-	var w_up := w_press.duplicate()
-	w_up.pressed = false
-	w_wr._gui_input(w_up)
-	assert(w_wr.selected == w_tyre_i and w_wr._info("tyre").begins_with("Вдома: 2"), "торкання не вибрало шину: size %s, клітинка %s, вибрано %d, %s" % [w_wr.size, w_wr._cell_rect(w_tyre_i), w_wr.selected, w_wr._info("tyre")])
-	w_wr._gui_input(w_press)
-	var w_mv := InputEventMouseMotion.new()
-	w_mv.relative = Vector2(0, -120)
-	w_mv.position = w_tap_at + Vector2(0, -120)
-	w_wr._gui_input(w_mv)
-	w_wr._gui_input(w_up)
-	await frames(2)
-	assert(w_wr.scroll > 50.0 and w_wr.selected == w_tyre_i, "шафа не гортається пальцем")
-	w_wr.close()
-	await frames(2)
-	assert(not w_wr.visible and ui12.house_panel.visible, "з шафи не повертається в меню хати")
-	ui12.close_house_menu()
-	await frames(3)
-	Game.home_items = []
-	# подарунок з власною картинкою: фігурка в коробці стоїть у шафі й зберігається
-	var w_gift: Texture2D = w_wr._tex("woody_pop")
-	assert(w_gift != null and w_gift.get_size() == Vector2(36, 48), "нема картинки фігурки")
-	Game.gifts = Game.START_GIFTS.duplicate()
-	Game.save_game()
-	Game.gifts = {}
-	Game.apply_save(Game.load_save())
-	assert(int(Game.gifts.get("woody_pop", 0)) == 1 and w_wr._have("woody_pop") == 1, "подарунок не зберігся")
-	for w_id in Game.START_GIFTS:  # кожен подарунок має картинку і стоїть у шафі
-		assert(w_wr._tex(w_id) != null and w_wr.ITEMS.has(w_id), "подарунок %s без картинки чи не в шафі" % w_id)
-	# старе збереження: прибрані подарунки зникають, нові стартові доходять один раз
-	Game.apply_save({"gifts": {"woody_pop": 1, "book_misha": 1, "old_gift": 1}, "gifts_granted": ["woody_pop", "book_misha", "old_gift"]})
-	assert(not Game.gifts.has("book_misha") and not Game.gifts.has("old_gift"), "прибрані подарунки лишились у збереженні")
-	assert(Game.gifts.get("raptor", 0) == 1 and Game.gifts.get("woody_pop", 0) == 1, "нові подарунки не дійшли в старе збереження")
-	Game.gifts.erase("raptor")
-	Game.save_game()
-	Game.apply_save(Game.load_save())
-	assert(not Game.gifts.has("raptor"), "виданий подарунок повернувся сам")
-	Game.gifts = Game.START_GIFTS.duplicate()
-	Game.gifts_granted = Game.START_GIFTS.keys()
-	assert(get_tree().get_nodes_in_group("dog").is_empty() and Game.GIFTS.size() == 3, "лишились пес чи старі подарунки")
-	print("шафа: ok, прокрутка ", int(w_wr.scroll), " з ", int(w_wr.max_scroll()))
 	print("аудит: ok")
 
 	# 5. пауза

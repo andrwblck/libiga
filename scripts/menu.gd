@@ -71,7 +71,7 @@ func _ready() -> void:
 	v.add_child(txt)
 	var txt2 := Label.new()
 	txt2.text = "E робить усе поруч: говорити, рибалити,\n" \
-		+ "город, хата (стрім, магазин, шафа, сон), пікап."
+		+ "город, хата (магазин, сон), пікап."
 	_style(txt2, 11, Color.WHITE, 3)
 	v.add_child(txt2)
 	var txt3 := Label.new()
@@ -80,7 +80,7 @@ func _ready() -> void:
 	v.add_child(txt3)
 	var tut := HBoxContainer.new()
 	tut.add_theme_constant_override("separation", 4)
-	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Стрім", "stream"], ["Дорога", "drive"]]:
+	for pair in [["Риболовля", "fishing"], ["Город", "farm"], ["Миші", "mice"], ["Дорога", "drive"]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(66, 20)

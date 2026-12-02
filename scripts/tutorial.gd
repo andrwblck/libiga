@@ -19,8 +19,6 @@ var T_PEST: Texture2D = load("res://assets/pest.png")
 var T_MOUSE: Texture2D = load("res://assets/mouse.png")
 var T_JAR: Texture2D = load("res://assets/jar.png")
 var T_COIN: Texture2D = load("res://assets/coin.png")
-var T_LIKE: Texture2D = load("res://assets/icon_like.png")
-var T_BAN: Texture2D = load("res://assets/icon_ban.png")
 const Menu := preload("res://scripts/menu.gd")
 
 ## Сторінки інструкцій: заголовок, текст, яку анімацію показати
@@ -48,12 +46,6 @@ const PAGES := {
 	"drive": [
 		{"title": "В дорогу · довези вантаж", "demo": "drive",
 			"text": "Ліво / право (A/D, стрілки або торкнись лівої / правої половини екрана) — зміна смуги. Об'їжджай міни: наїхав — частина вантажу пропаде (його видно крізь скло кузова). Їхати хвилину, швидкість росте. Довези — і наші скажуть дякую!"},
-	],
-	"stream": [
-		{"title": "Стрім · модерація чату", "demo": "stream",
-			"text": "Хапай коментар у чаті й ПЕРЕТЯГУЙ: зеленуватий (нормальний) — на ЛАЙК, червонуватий (токсичний) — на БАН."},
-		{"title": "Стрім · будь уважним", "demo": "speed",
-			"text": "Правильно — гроші на банку (серія множить). Помилка чи пропущений токсик — мінус репутація. ШВИДКІСТЬ РОСТЕ: коментарів більшає, а кольори блідішають. Репутація 0 — стрім закриють."},
 	],
 }
 
@@ -210,8 +202,6 @@ func _draw_demo() -> void:
 		"pests": _demo_pests()
 		"sell": _demo_sell()
 		"mice": _demo_mice()
-		"stream": _demo_stream()
-		"speed": _demo_speed()
 		"drive": _demo_drive()
 	demo.draw_rect(Rect2(Vector2.ZERO, w), Color(1, 1, 1, 0.3), false, 1.0)
 
@@ -358,44 +348,6 @@ func _demo_mice() -> void:
 		_region(T_COIN, Rect2(0, 0, 14, 14), Rect2(Vector2(226, 40 - (cyc - 1.9) * 10), Vector2(14, 14)))
 	_key(hero + Vector2(-34, -40), "_", cyc > 1.0 and cyc < 1.3)
 
-func _chat_msg(r: Rect2, good: bool, tint := 0.65) -> void:
-	var c := Color(0.12, 0.11, 0.16).lerp(Color(0.15, 0.75, 0.3) if good else Color(0.85, 0.18, 0.22), tint)
-	demo.draw_rect(r, c)
-	demo.draw_rect(r, Color(1, 1, 1, 0.25), false, 1.0)
-	for k in int(r.size.x / 8) - 1:  # закарлючки
-		var x := r.position.x + 4 + k * 7
-		demo.draw_polyline(PackedVector2Array([Vector2(x, r.position.y + 12), Vector2(x + 2, r.position.y + 8), Vector2(x + 4, r.position.y + 13)]), Color(0.92, 0.92, 0.95), 1.0)
-
-func _round_btn(c: Vector2, col: Color, icon: Texture2D, hot: bool) -> void:
-	demo.draw_circle(c, 22 if hot else 19, col.lightened(0.25) if hot else col)
-	demo.draw_arc(c, 19, 0, TAU, 32, Color.WHITE, 1.5)
-	demo.draw_texture(icon, c - Vector2(16, 18))
-
-func _demo_stream() -> void:
-	var font := demo.get_theme_default_font()
-	var like := Vector2(48, 58)
-	var ban := Vector2(120, 58)
-	var cyc := fmod(t, 4.4)
-	var phase := 0 if cyc < 2.2 else 1   # спершу зелений → ЛАЙК, потім червоний → БАН
-	var local := fmod(cyc, 2.2)
-	var p := clampf((local - 0.4) / 1.2, 0.0, 1.0)
-	var start := Vector2(214, 14 + phase * 26)
-	var target := (like if phase == 0 else ban) - Vector2(48, 9)
-	var pos := start.lerp(target, p * p * (3 - 2 * p))
-	_round_btn(like, Color("2fbf5a"), T_LIKE, phase == 0 and p > 0.85)
-	_round_btn(ban, Color("d8343c"), T_BAN, phase == 1 and p > 0.85)
-	demo.draw_string(font, like + Vector2(-14, 34), "ЛАЙК", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-	demo.draw_string(font, ban + Vector2(-10, 34), "БАН", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-	demo.draw_rect(Rect2(208, 4, 106, 88), Color(0.05, 0.04, 0.08, 0.8))
-	demo.draw_string(font, Vector2(212, 12), "ЧАТ", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.5))
-	if phase == 0:
-		_chat_msg(Rect2(Vector2(212, 40), Vector2(98, 18)), false)
-	_chat_msg(Rect2(Vector2(212, 66), Vector2(98, 18)), true, 0.5)
-	if local < 2.0:
-		_chat_msg(Rect2(pos, Vector2(98, 18)), phase == 0)
-		_hand(pos + Vector2(40, 10), p > 0.0 and p < 1.0)
-	_arrow(Vector2(200, 30), Vector2(160, 46), Color(1, 1, 1, 0.35))
-
 func _demo_drive() -> void:
 	var font := demo.get_theme_default_font()
 	demo.draw_rect(Rect2(0, 0, 320, 28), Color("b8cce6"))
@@ -418,18 +370,3 @@ func _demo_drive() -> void:
 	_key(Vector2(24, 60), "<", lane < 0.0 and cyc < 1.5)
 	_key(Vector2(296, 60), ">", false)
 	demo.draw_string(font, Vector2(8, 16), "об'їжджай міни!", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("c0302c"))
-
-func _demo_speed() -> void:
-	var font := demo.get_theme_default_font()
-	demo.draw_rect(Rect2(100, 4, 120, 88), Color(0.05, 0.04, 0.08, 0.8))
-	var speed := 1.0 + fmod(t, 6.0) * 0.9      # чат прискорюється
-	var tint := lerpf(0.75, 0.3, fmod(t, 6.0) / 6.0)  # і блідне
-	for k in 6:
-		var y := 92.0 - fmod(t * 22.0 * speed + k * 22.0, 110.0)
-		_chat_msg(Rect2(Vector2(104, y), Vector2(112, 18)), k % 3 != 1, tint)
-	demo.draw_rect(Rect2(100, 0, 120, 4), Color(0.13, 0.15, 0.2))
-	_arrow(Vector2(250, 80), Vector2(250, 20), Color("ff8040"))
-	demo.draw_string(font, Vector2(234, 92), "швидше!", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ff8040"))
-	demo.draw_string(font, Vector2(8, 30), "x%.1f" % speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("fbe14a"))
-	demo.draw_string(font, Vector2(8, 52), "кольори", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("c8c0d0"))
-	demo.draw_string(font, Vector2(8, 64), "блідішають", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("c8c0d0"))

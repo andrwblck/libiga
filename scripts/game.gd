@@ -40,10 +40,10 @@ var day := 1
 var hour := 7.0
 var playing := false
 var mice_caught := 0
-var reputation := 50   # репутація стрімера (0..100)
+var reputation := 50   # репутація у військових (0..100), росте за довезений вантаж
 
 # ---------------------------------------------------------------- банка, онлайн-магазин, пікап
-## «Банка» — збір зі стріму (гривні). З неї платимо в онлайн-магазині. Ціни — приблизні.
+## «Банка» — збір (гривні). З неї платимо в онлайн-магазині. Ціни — приблизні.
 const SHOP_ITEMS := {
 	"armor": {"icon": 0, "short": "Бронік", "name": "Бронежилет (плитоноска + плити)", "price": 18000},
 	"mavic": {"icon": 1, "short": "Мавік", "name": "Дрон «Мавік»", "price": 85000},
@@ -52,24 +52,11 @@ const SHOP_ITEMS := {
 	"wheel": {"icon": 4, "short": "Колесо", "name": "Колесо в зборі (диск + шина)", "price": 9800},
 }
 const SHOP_ORDER := ["armor", "mavic", "boots", "tyre", "wheel"]
-## Подарунки для шафи — колекційні речі з власною картинкою (assets/gifts/, малює tools/gen_gifts.py)
-const GIFTS := {
-	"woody_pop": {"short": "Вуді №487", "name": "Фігурка «Вуді Вудпекер» №487 у коробці",
-		"desc": "Вінілова фігурка дятла, серія Animation. Не розпакована!", "tex": "res://assets/gifts/woody_pop.png"},
-	"raptor": {"short": "Раптор", "name": "Ароматизатор «Раптор» на підставці",
-		"desc": "Білий пікап з двома темно-синіми смугами. Чіпляєш у машину — і пахне.", "tex": "res://assets/gifts/raptor.png"},
-	"knit_pillow": {"short": "Подушка", "name": "В'язана подушка «Пляжний сезон»",
-		"desc": "Сіра в'язана подушка з формами в помаранчевому в'язаному купальнику. Ручна робота!", "tex": "res://assets/gifts/knit_pillow.png"},
-}
-## Що вже стоїть у шафі на початку гри. Нове сюди — з'явиться і в старих збереженнях (один раз).
-const START_GIFTS := {"raptor": 1, "knit_pillow": 1, "woody_pop": 1}
 const DELIVERY_HOURS := 3.0
 const CAR_SLOTS := 20
 var bank := 0              # гривні на банці
 var orders: Array = []     # [{item, arrive}] — arrive у годинах від початку гри
 var home_items: Array = [] # отримані посилки, ще не в машині
-var gifts := {}             # подарунки в шафі: id -> кількість
-var gifts_granted: Array = []  # які стартові подарунки вже видано (щоб нові дійшли і в старі збереження)
 var car_slots: Array = []  # 20 слотів пікапа ("" — порожньо)
 
 func abs_hour() -> float:
@@ -310,7 +297,7 @@ func _load_settings() -> void:
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 1
 var pending_world := {}  # що застосувати до світу, коли він збудується (після «Продовжити»)
-var return_note := ""    # що сказати, коли повернулись зі стріму/поїздки
+var return_note := ""    # що сказати, коли повернулись з поїздки
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
@@ -324,7 +311,7 @@ func save_game() -> void:
 		"gold": gold, "fish_count": fish_count, "fish_value": fish_value,
 		"seeds": seeds, "produce": produce, "selected_seed": selected_seed, "water": water,
 		"day": day, "hour": hour, "mice_caught": mice_caught, "reputation": reputation,
-		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots, "gifts": gifts, "gifts_granted": gifts_granted,
+		"bank": bank, "orders": orders, "home_items": home_items, "car_slots": car_slots,
 		"delivered_total": delivered_total,
 		"world": world.save_state(),
 	}
@@ -335,30 +322,6 @@ func _write_save(data: Dictionary) -> void:
 	if f:
 		f.store_string(JSON.stringify(data))
 		f.close()
-
-# ---------------------------------------------------------------- стрім
-## У хаті: зберігаємо світ і переходимо в сцену стріму
-func start_stream() -> void:
-	save_game()
-	playing = false
-	in_dialogue = false
-	change_scene("res://scenes/stream.tscn")
-
-## Записує результат стріму в збереження (гроші, репутація, +2 години)
-func store_stream_result() -> void:
-	hour = minf(hour + 2.0, 23.5)
-	var data := load_save()
-	data["version"] = SAVE_VERSION
-	data["gold"] = gold
-	data["reputation"] = reputation
-	data["bank"] = bank
-	data["hour"] = hour
-	_write_save(data)
-
-func end_stream(earned: int) -> void:
-	store_stream_result()
-	return_note = "Стрім завершено: +%s на банку" % money(earned)
-	continue_game()
 
 func load_save() -> Dictionary:
 	if not has_save():
@@ -381,19 +344,6 @@ func apply_save(data: Dictionary) -> void:
 	fish_value = int(data.get("fish_value", 0))
 	seeds = _int_dict(data.get("seeds", {}), CROPS)
 	produce = _int_dict(data.get("produce", {}), CROPS)
-	gifts = _int_dict(data.get("gifts", {}), GIFTS)
-	gifts_granted = Array(data.get("gifts_granted", gifts.keys()))
-	for k in START_GIFTS:  # стартові подарунки, яких ще не видавали цьому збереженню
-		if not gifts_granted.has(k):
-			gifts[k] = int(gifts.get(k, 0)) + int(START_GIFTS[k])
-			gifts_granted.append(k)
-	selected_seed = data.get("selected_seed", "radish")
-	if not CROPS.has(selected_seed):
-		selected_seed = "radish"
-	water = int(data.get("water", 0))
-	day = int(data.get("day", 1))
-	hour = float(data.get("hour", 7.0))
-	mice_caught = int(data.get("mice_caught", 0))
 	reputation = int(data.get("reputation", 50))
 	bank = int(data.get("bank", 0))
 	delivered_total = int(data.get("delivered_total", 0))
@@ -461,8 +411,6 @@ func reset_farm() -> void:
 	bank = 0
 	orders = []
 	home_items = []
-	gifts = START_GIFTS.duplicate()
-	gifts_granted = START_GIFTS.keys()
 	car_slots = []
 	car_slots.resize(CAR_SLOTS)
 	car_slots.fill("")
