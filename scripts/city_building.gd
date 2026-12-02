@@ -33,8 +33,8 @@ func setup(b: Dictionary) -> void:
 		pts.append(Vector2(p[i], p[i + 1]) - position)
 	h = float(b["h"])
 	kind = b["k"]
-	wall = Color8(b["w"][0], b["w"][1], b["w"][2])
-	roof = Color8(b["r"][0], b["r"][1], b["r"][2])
+	wall = Color8(int(b["w"][0]), int(b["w"][1]), int(b["w"][2]))   # числа з JSON — дробові
+	roof = Color8(int(b["r"][0]), int(b["r"][1]), int(b["r"][2]))
 	if b["rg"] != null:
 		var rg: Array = b["rg"]
 		ridge = PackedVector2Array([Vector2(rg[0], rg[1]) - position, Vector2(rg[2], rg[3]) - position])
